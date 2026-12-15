@@ -1,0 +1,14 @@
+[
+  {
+    "id": "r5sailinnamd019271",
+    "name": "示例涂装",
+    "files": [
+      {
+        "file": "base.glb"
+      },
+      {
+        "file": "manifest.json"
+      }
+    ]
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "id": "iris-pgr",
+  "name": "Iris 战双查询",
+  "description": "Huaxu 玩家、配装、榜单查询及本地账号绑定与快照",
+  "contracts": { "tools": ["pgr_player", "pgr_character", "pgr_compare", "pgr_leaderboard", "pgr_account", "pgr_snapshot"] },
+  "activation": { "onStartup": true },
+  "skills": ["./skills"],
+  "configSchema": { "type": "object", "additionalProperties": false, "properties": {} }
+}

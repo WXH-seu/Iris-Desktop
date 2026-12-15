@@ -1,0 +1,5 @@
+{
+ "id":"iris-harness","name":"Iris 新版聊天","description":"QQ 普通文字默认使用 DeepSeek Harness；支持会话开关，保留固定指令和原有完整功能。",
+ "activation":{"onStartup":true},
+ "configSchema":{"type":"object","additionalProperties":false,"properties":{}}
+}

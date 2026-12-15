@@ -1,0 +1,8 @@
+{
+  "tts": {
+    "auto": "off",
+    "provider": "openai",
+    "maxLength": 600,
+    "summarize": false
+  }
+}

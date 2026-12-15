@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'"><title>伊利斯 · Agent 工作台</title>
+<link rel="stylesheet" href="../kit.css"><link rel="stylesheet" href="workspace.css"></head>
+<body>
+<aside>
+ <div class="brand row"><img src="../art/iris.svg" alt="" width="39"><div>伊利斯<small>IRIS &nbsp; STUDIO</small></div></div>
+ <nav><small>工作空间</small><button data-page="home" data-icon="home">运行总览</button><button data-page="pet" data-icon="skin">桌宠控制</button><button data-page="audio" data-icon="wave">语音中心</button><button data-page="chat" data-icon="chat">聊天模式</button><button data-page="editor" data-icon="edit">角色编辑</button><small>系统</small><button data-page="startup" data-icon="power">登录启动</button><button data-page="diag" data-icon="pulse">诊断与记录</button></nav>
+ <div class="asideBottom"><div class="mini row"><img id="miniAvatar" alt=""><div><b id="miniTitle">赛琳娜 · 希声</b><small id="miniState">桌宠状态</small></div></div><button class="bare" data-do="quit" data-icon="power">退出工作台</button></div>
+</aside>
+<main>
+ <header class="between"><h1 id="title">运行总览</h1><div class="row"><small id="checked"></small><button class="" data-do="refresh" data-icon="refresh">刷新</button></div></header>
+ <section id="home">
+  <article class="scene hero" data-icon="star">
+   <img id="heroAvatar" src="../art/iris.svg" alt="">
+   <div class="heroText"><small>IRIS &nbsp; / &nbsp; DESKTOP COMPANION</small>
+    <h2 id="heroName">赛琳娜 · 希声</h2>
+    <p id="heroNote">读取桌宠状态…</p>
+    <div class="tools"><button class="primary" data-do="openPet" data-icon="play">启动桌宠</button><button data-go="pet" data-icon="skin">形象设置</button></div>
+   </div>
+   <svg viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true" id="ribbons"><path d="M0 84 Q130 180 304 93T600 36"/><path d="M0 89 Q130 184 304 88T600 42"/><path d="M0 94 Q130 188 304 83T600 48"/><path d="M0 99 Q130 192 304 78T600 54"/><path d="M0 104 Q130 196 304 73T600 60"/><path d="M0 109 Q130 200 304 68T600 66"/><path d="M0 114 Q130 204 304 63T600 72"/><path d="M0 119 Q130 208 304 58T600 78"/><path d="M0 124 Q130 212 304 53T600 84"/></svg>
+  </article>
+  <div class="statusGrid"><button class="tile" data-do="gatewayDetail"><span class="medal" data-icon="globe"></span><span>本地网关<b id="gatewayStatus">检查中</b></span></button><button class="tile" data-do="qqDetail"><span class="medal" data-icon="chat"></span><span>QQ 连接<b id="qqStatus">检查中</b></span></button><button class="tile" data-do="modelDetail"><span class="medal" data-icon="chip"></span><span>模型连接<b id="modelStatus">检查中</b></span></button><button class="tile" data-do="voiceDetail"><span class="medal" data-icon="wave"></span><span>语音服务<b id="voiceStatus">检查中</b></span></button></div>
+  <div class="homeGrid">
+   <article><div class="between"><h2>Agent 服务</h2><span id="agentPill" class="pill">检查中</span></div>
+    <div class="modelrow row"><i data-icon="chip"></i><span id="modelName"></span><button class="soft" data-do="probe" data-icon="pulse">测试</button></div>
+    <div class="tools gateway"><button class="primary" data-do="start" data-icon="play">启动</button><button class="" data-do="restart" data-icon="reset">重启</button><button class="" data-do="stop" data-icon="stop">停止</button></div>
+   </article>
+   <article><div class="between"><h2>设备显存</h2><small>整机占用</small></div>
+    <div class="meterRow"><div id="meter"><b id="pct">—</b></div><div><b id="gpuValue">等待读数</b><small id="fpsText"></small></div></div>
+   </article>
+  </div>
+  <article class="between quick"><label class="switch">QQ 自动语音回复<input type="checkbox" id="qqAuto" ></label><label class="switch">桌宠自动朗读<input type="checkbox" id="petAuto" data-setting="voice"></label><button data-go="audio" class="bare">语音中心 <i data-icon="right"></i></button></article>
+ </section>
+ <section id="pet" hidden>
+  <article><div class="between"><h2>窗口控制</h2><span class="pill" id="petStatus"></span></div>
+   <div class="tools"><button class="primary" data-do="petStart" data-icon="play">启动桌宠</button><button class="" data-pet="show" data-icon="eye">显示</button><button class="" data-pet="hide" data-icon="down">隐藏</button><button class="" data-pet="resetPosition" data-icon="reset">恢复位置</button><button class="" data-pet="quit" data-icon="power">退出桌宠</button></div>
+   <div class="tools"><label class="switch">置顶<input type="checkbox" id="top" data-window="top"></label><label class="switch">鼠标穿透<input type="checkbox" id="clickThrough" data-window="clickThrough"></label><label class="switch">聊天面板<input type="checkbox" id="panel" data-window="panel"></label><small>Ctrl + Shift + I 恢复交互</small></div>
+  </article>
+  <article><div class="between"><h2>选择涂装</h2><div class="tools"><button class="soft" data-pet="greet" data-icon="heart">互动</button><button class="" data-pet="resetCamera" data-icon="camera">重置视角</button><button class="" data-pet="retryModel" data-icon="refresh">重新加载</button></div></div>
+   <div class="looks" id="looks"></div>
+   <div class="tools"><label class="field">动作<select id="motion" data-active></select></label><button class="soft" data-pet="motion" data-icon="play">播放动作</button><label class="switch">暂停<input type="checkbox" id="paused" data-setting="paused"></label><label class="switch">特效<input type="checkbox" id="effects" data-setting="effects"></label></div>
+   <div class="pair"><label class="range">大小<input type="range" id="scale" min="65" max="135" step="1" data-setting="scale"><output id="scaleOut"></output></label><label class="range">速度<input type="range" id="speed" min="0.25" max="2" step="0.25" data-setting="speed"><output id="speedOut"></output></label></div>
+   <div class="tools" id="life"><label class="switch">希声精修<input type="checkbox" id="selenaHD" data-setting="selenaHD"></label><label class="switch">自然待机<input type="checkbox" id="naturalIdle" data-setting="naturalIdle"></label><label class="switch">对话表情<input type="checkbox" id="emotions" data-setting="emotions"></label><label class="switch">视线跟随<input type="checkbox" id="followPointer" data-setting="followPointer"></label></div>
+  </article>
+  <article><h2>画质与性能</h2><div class="tools">
+   <label class="field">场景<select id="profile" data-setting="profile"><option value="companion">日常陪伴</option><option value="gaming">游戏时节能</option><option value="focus">专注工作</option><option value="custom">自定义</option></select></label>
+   <label class="field">画质<select id="quality" data-setting="quality"><option value="low">节省显存</option><option value="balanced">均衡</option><option value="high">原始贴图</option></select></label>
+   <label class="field">光照<select id="lighting" data-setting="lighting"><option value="auto">跟随时间</option><option value="daylight">日光</option><option value="moon">月光</option><option value="sunset">夕照</option><option value="classic">经典精修</option></select></label>
+   <label class="field">物理<select id="dynamics" data-setting="dynamics"><option value="off">关闭</option><option value="gentle">轻柔</option><option value="natural">自然</option></select></label></div>
+   <div class="pair"><label class="range">帧率<input type="range" id="fps" min="15" max="60" step="1" data-setting="fps"><output id="fpsOut"></output></label><label class="range">待机帧率<input type="range" id="idleFps" min="1" max="30" step="1" data-setting="idleFps"><output id="idleFpsOut"></output></label></div>
+  </article>
+  <article><h2>战双快捷查询</h2><div class="tools"><input id="query" value="/pgr 帮助" placeholder="/pgr 玩家 cn UID" aria-label="查询指令" data-active><button class="" data-pet="query" data-icon="search">查询</button></div><div class="tools" id="presets"></div><p id="result"></p></article>
+ </section>
+ <section id="audio" hidden>
+  <article><div class="between"><h2>本机语音服务</h2><span class="pill" id="audioStatus"></span></div>
+   <div class="audioRow"><div class="wave"><i style="height:12%"></i><i style="height:44%"></i><i style="height:66%"></i><i style="height:71%"></i><i style="height:59%"></i><i style="height:36%"></i><i style="height:14%"></i><i style="height:33%"></i><i style="height:41%"></i><i style="height:37%"></i><i style="height:26%"></i><i style="height:16%"></i><i style="height:12%"></i><i style="height:16%"></i><i style="height:26%"></i><i style="height:36%"></i><i style="height:37%"></i><i style="height:27%"></i><i style="height:17%"></i><i style="height:42%"></i><i style="height:63%"></i><i style="height:70%"></i><i style="height:60%"></i><i style="height:35%"></i><i style="height:22%"></i><i style="height:52%"></i><i style="height:70%"></i><i style="height:71%"></i><i style="height:55%"></i><i style="height:29%"></i><i style="height:21%"></i><i style="height:39%"></i><i style="height:44%"></i><i style="height:38%"></i><i style="height:26%"></i><i style="height:15%"></i><i style="height:12%"></i><i style="height:16%"></i><i style="height:26%"></i><i style="height:34%"></i><i style="height:33%"></i><i style="height:22%"></i><i style="height:24%"></i><i style="height:47%"></i><i style="height:65%"></i><i style="height:68%"></i><i style="height:54%"></i><i style="height:26%"></i></div><div><h3 id="voiceName">GPT-SoVITS</h3><small id="audioInfo"></small></div></div>
+   <div class="tools"><button class="primary" data-do="voiceStart" data-icon="play">启动服务</button><button class="" data-do="warmup" data-icon="star">预热模型</button><button class="" data-do="unload" data-icon="moon">释放显存</button></div>
+   <div class="tools"><label class="field">资源模式<select id="voicePolicy" ><option value="fast">快速响应 · 常驻</option><option value="balanced">均衡 · 空闲 3 分钟释放</option><option value="eco">节省显存 · 空闲 1 分钟释放</option></select></label></div>
+  </article>
+  <article><h2>朗读设置</h2><div class="tools"><label class="switch">QQ 自动语音<input type="checkbox" id="qqVoice" ></label><label class="switch">桌宠自动朗读<input type="checkbox" id="desktopVoice" data-setting="voice"></label><label class="switch">语音口型<input type="checkbox" id="lipSync" data-setting="lipSync"></label></div><label class="range">音量<input type="range" id="volume" min="0" max="1" step="0.05" data-setting="volume"><output id="volumeOut"></output></label></article>
+  <article><h2>桌宠试听</h2><textarea id="speech" rows="3" maxlength="600" aria-label="朗读文本">指挥官，我在。今天也一起听听音乐吧。</textarea><div class="tools"><button class="primary" data-pet="speak" data-icon="play">试听</button><button class="" data-pet="stopAudio" data-icon="stop">停止朗读</button><button class="" data-do="openPet" data-icon="panel">显示桌宠</button></div></article>
+ </section>
+ <section id="chat" hidden>
+  <article><div class="pair"><div class="block"><h2>QQ 默认模式</h2><div class="seg" id="qqMode"><button data-value="dsh" data-icon="star">聊天与游戏</button><button data-value="openclaw" data-icon="box">完整功能</button></div></div><div class="block"><h2>桌宠模式</h2><div class="seg" id="petMode"><button data-value="dsh" data-icon="star">聊天与游戏</button><button data-value="openclaw" data-icon="box">完整功能</button></div></div></div><p>聊天与游戏适合日常对话和战双查询。完整功能支持文件和工具。切换时保留各自的聊天记录与 QQ 个人偏好。</p></article>
+  <article><div class="between"><h2>QQ 群聊连续对话</h2><label class="switch">首次 @ 后生效<input type="checkbox" id="follow" ></label></div>
+   <label class="range">有效时间<input type="range" min="30" max="600" step="1" id="seconds"><output id="secondsOut"></output></label>
+   <p id="limits"></p><div class="tools"><button class="primary" data-do="applyFollow" data-icon="save">保存群聊设置</button></div>
+  </article>
+  <article><div class="between"><h2>桌宠对话</h2><small id="metrics"></small></div><textarea rows="3" id="talk" aria-label="对话内容" placeholder="发给伊利斯的消息…"></textarea><div class="tools"><button class="primary" data-pet="chat" data-icon="send">发送到桌宠</button><button class="" data-pet="abort" data-icon="stop">停止回复</button><button class="" data-pet="reconnect" data-icon="refresh">重连</button><button class="" data-do="openPet" data-icon="panel">显示桌宠</button></div></article>
+ </section>
+ <section id="editor" hidden><article>
+  <div class="between"><h2>角色文件</h2><button class="" data-do="workspace" data-icon="folder">打开角色目录</button></div>
+  <div class="tools" id="files"></div><textarea id="draft" disabled spellcheck="false" aria-label="角色文件编辑器" placeholder="选择上方文件开始编辑"></textarea>
+  <div class="between"><small id="editNote">保存时自动备份，并检查外部修改</small><button class="primary" data-do="save" data-icon="save">保存并备份</button></div>
+  <div class="tools"><select id="versions" aria-label="备份版本"></select><button class="" data-do="preview" data-icon="reset">载入备份到草稿</button></div>
+ </article></section>
+ <section id="startup" hidden><article class="between"><div class="row"><span class="medal" data-icon="globe"></span><div><h2>OpenClaw Agent</h2><small>使用现有的 Windows 网关计划任务。</small></div></div><label class="switch">读取中<input type="checkbox" id="bootagent" data-boot="agent" disabled></label></article><article class="between"><div class="row"><span class="medal" data-icon="home"></span><div><h2>管理工作台</h2><small>登录后启动到托盘，不弹出窗口。</small></div></div><label class="switch">读取中<input type="checkbox" id="bootapp" data-boot="app" disabled></label></article><article class="between"><div class="row"><span class="medal" data-icon="skin"></span><div><h2>伊利斯桌宠</h2><small>登录后自动打开桌宠窗口。</small></div></div><label class="switch">读取中<input type="checkbox" id="bootpet" data-boot="pet" disabled></label></article></section>
+ <section id="diag" hidden>
+  <article><h2>本机检查</h2><div class="tools"><button class="primary" data-do="refresh" data-icon="pulse">运行检查</button><button class="" data-do="export" data-icon="export">导出状态摘要</button><button class="" data-pet="diagnostics" data-icon="chip">桌宠资源诊断</button></div><p>状态摘要只含时间和运行状态，不含账号、密钥或对话内容。</p></article>
+  <article><h2>快捷目录</h2><div class="tools"><button class="" data-do="config" data-icon="folder">配置</button><button class="" data-do="workspace" data-icon="folder">角色</button><button class="" data-do="models" data-icon="folder">Blender 工程</button><button class="" data-do="logs" data-icon="folder">网关日志</button><button class="" data-do="reports" data-icon="folder">状态摘要</button></div></article>
+  <article><h2>本次操作记录</h2><ol id="log"></ol></article>
+ </section>
+</main>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="workspace.mjs"></script></body></html>

@@ -1,0 +1,21 @@
+{
+  "host": "127.0.0.1",
+  "port": 9881,
+  "api_key": "",
+  "voice": "iris-local",
+  "model": "gpt-sovits-v2ProPlus",
+  "text_lang": "zh",
+  "reference_audio": "reference.wav",
+  "reference_text": "请填写与本地参考音频一致的转写文本。",
+  "tts": {
+    "custom": {
+      "version": "v2ProPlus",
+      "device": "cuda",
+      "is_half": true,
+      "bert_base_path": "GPT_SoVITS/pretrained_models/chinese-roberta-wwm-ext-large",
+      "cnhuhbert_base_path": "GPT_SoVITS/pretrained_models/chinese-hubert-base",
+      "t2s_weights_path": "GPT_weights_v2ProPlus/example.ckpt",
+      "vits_weights_path": "SoVITS_weights_v2ProPlus/example.pth"
+    }
+  }
+}

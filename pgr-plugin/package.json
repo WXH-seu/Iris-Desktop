@@ -1,0 +1,9 @@
+{
+  "name": "iris-pgr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Iris personal Punishing Gray Raven queries through Huaxu",
+  "openclaw": { "extensions": ["./index.ts"] },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

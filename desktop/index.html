@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:"><title>Iris · 桌面陪伴</title><link rel="stylesheet" href="kit.css"><link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head><body>
+<section id="pet">
+ <canvas id="stage"></canvas>
+ <div class="pet-label" title="拖动以移动窗口"><b>IRIS</b><span id="petState">正在准备形象</span></div>
+ <nav class="pet-controls">
+  <button id="panelToggle" data-icon="chat" title="展开或收起聊天">聊天</button>
+  <button id="greet" data-icon="heart">互动</button>
+  <button id="hide" data-icon="down" title="隐藏到托盘">收起</button>
+ </nav>
+</section>
+<main id="panel">
+ <header class="row">
+  <img src="art/iris.svg" width="34" alt="">
+  <h1>伊利斯 <small>IRIS</small></h1>
+  <button class="pill" id="connection" title="重新连接">连接中</button>
+  <button id="workbench" class="bare" data-icon="home" title="打开 Agent 工作台">工作台</button>
+  <button class="bare sq" id="top" data-icon="pin" aria-label="切换置顶" title="切换置顶"></button>
+  <button class="bare sq" id="minimize" data-icon="minus" aria-label="最小化" title="最小化"></button>
+ </header>
+ <nav id="tabs" aria-label="面板">
+  <button data-view="chat" data-icon="chat" aria-pressed="true">对话</button>
+  <button data-view="appearance" data-icon="skin">形象</button>
+  <button data-view="sound" data-icon="wave">声音</button>
+  <button data-view="queries" data-icon="game">战双</button>
+ </nav>
+ <section id="chat" class="chat">
+  <div class="between mode"><select id="engine" aria-label="聊天方式" title="两种方式分别保存聊天记录"><option value="dsh">Iris · 聊天与游戏</option><option value="openclaw">原有完整功能</option></select>
+   <button class="bare" id="quickVoice" data-icon="volume" title="切换自动朗读">自动朗读</button>
+  </div>
+  <div id="messages" aria-live="polite">
+   <div class="welcome">
+    <div class="scene" data-icon="star"><img id="avatar" alt=""><small>SELENA &nbsp; / &nbsp; 希声</small><h2>指挥官，欢迎回来。</h2><p>想聊些什么？</p></div>
+    <div class="shortcuts">
+     <button data-go="appearance" data-icon="skin">换个造型</button>
+     <button data-go="sound" data-icon="wave">试听声音</button>
+     <button data-go="queries" data-icon="trophy">查战区榜</button>
+    </div>
+   </div>
+  </div>
+ </section>
+ <details class="appearance page"><summary>形象与声音</summary>
+  <div class="between"><h2>选择涂装</h2><label><input id="selenaHD" type="checkbox">希声精修</label></div>
+  <select id="skin" aria-label="涂装" hidden></select><div id="looks" class="looks"></div>
+  <p id="assetStatus" class="muted"></p>
+  <section class="group">
+   <div class="between"><h3>动作与视角</h3><label><input id="paused" type="checkbox">暂停动作</label></div>
+   <div class="tools"><select id="motion" aria-label="选择动作"></select><button id="resetCamera" data-icon="reset">复位</button></div>
+   <label>角色大小<input id="scale" type="range" min="65" max="135" value="100"><output for="scale"></output></label>
+   <label>动作速度<input id="speed" type="range" min="0.25" max="2" step="0.25"><output for="speed"></output></label>
+   <div id="moods" class="tools"></div>
+  </section>
+  <details class="group performance"><summary>画质与性能</summary>
+   <div class="settings"><label>场景<select id="profile"><option value="companion">日常陪伴</option><option value="gaming">游戏时节能</option><option value="focus">专注工作</option><option value="custom">自定义</option></select></label>
+    <label>画质<select id="quality"><option value="low">节省显存</option><option value="balanced">均衡</option><option value="high">原始贴图</option></select></label>
+    <label>帧率<select id="fps"><option>15</option><option>24</option><option>30</option><option>60</option></select></label>
+    <label>待机帧率<input id="idleFps" type="number" min="1" max="30"></label><label><input id="effects" type="checkbox">基础特效</label></div>
+  </details>
+ </details>
+ <details class="sound page"><summary>声音</summary>
+  <div class="scene soundBanner" data-icon="star"><img id="voiceAvatar" alt=""><small>IRIS &nbsp; / &nbsp; VOICE</small><h2>语音朗读</h2><span id="voiceStatus" class="pill">检查中</span></div>
+  <section class="group">
+   <div class="between"><h3>自动朗读回复</h3><input id="voice" type="checkbox" aria-label="自动朗读回复"></div>
+   <label>播放音量<input id="volume" type="range" min="0" max="1" step="0.05"><output for="volume"></output></label>
+   <div id="lipSlot"></div>
+  </section>
+  <section class="group">
+   <h3>试听文本</h3><textarea id="sample" maxlength="600" rows="3" aria-label="试听文本">指挥官，我在。今天也一起听听音乐吧。</textarea>
+   <div class="tools"><button id="listen" class="primary" data-icon="play">开始试听</button><button id="stopAudio" data-icon="stop">停止朗读</button></div>
+  </section>
+ </details>
+ <details class="queries page"><summary>战双快捷查询</summary>
+  <div class="between"><h2>战双查询</h2><small>直接查询 · 不调用聊天模型</small></div>
+  <section class="group query-form">
+   <label>服务器<select id="server"><option value="cn">国服</option><option value="eu">欧洲</option><option value="tw">港澳台</option><option value="jp">日本</option><option value="na">北美</option><option value="ap">亚太</option><option value="kr">韩国</option></select></label>
+   <label>玩家 UID<input id="uid" inputmode="numeric" placeholder="留空使用已绑定账号"></label>
+   <label>机体<input id="character" placeholder="例如 希声"></label>
+  </section>
+  <div id="queryButtons"><button data-query="玩家" data-icon="person">玩家资料</button><button data-query="角色" data-icon="group">角色列表</button><button data-query="配装" data-icon="box">角色配装</button><button data-query="涂装" data-icon="skin">涂装图鉴</button><button data-query="囚笼" data-icon="trophy">囚笼榜</button><button data-query="战区" data-icon="rank">战区榜</button><button data-query="排名 囚笼" data-icon="trophy">我的囚笼排名</button><button data-query="排名 战区" data-icon="rank">我的战区排名</button><button data-query="绑定" data-icon="link">绑定 UID</button><button data-query="账号" data-icon="person">绑定信息</button><button data-query="帮助" data-icon="help">全部指令</button></div>
+ </details>
+ <div id="activity" role="status"></div>
+ <form id="composer">
+  <textarea id="input" rows="2" aria-label="聊天输入" placeholder="给伊利斯发消息…"></textarea>
+  <footer class="row"><button type="button" class="bare sq" id="insertQuery" data-icon="game" title="战双查询" aria-label="战双查询"></button><span>Shift + Enter 换行</span>
+  <button type="button" id="abort" class="bare" data-icon="stop">停止</button><button type="submit" id="send" class="primary" data-icon="send">发送</button></footer>
+ </form>
+</main>
+<script type="module" src="renderer.mjs"></script></body></html>
