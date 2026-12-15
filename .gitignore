@@ -59,6 +59,8 @@ raw/
 *.pcm
 *.mp4
 *.png
+!docs/preview/pet-appearance.png
+!docs/preview/workbench-home.png
 *.jpg
 *.jpeg
 *.webp

@@ -14,8 +14,8 @@ import sys
 import threading
 import time
 
-ROOT = Path(os.environ.get("IRIS_GPT_SOVITS_ROOT", Path(__file__).resolve().parents[2])).resolve()
 BASE = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("IRIS_GPT_SOVITS_ROOT") or BASE.parent.parent).resolve()
 os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "GPT_SoVITS"))
