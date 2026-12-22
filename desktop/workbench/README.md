@@ -6,6 +6,8 @@
 & '.\node_modules\electron\dist\electron.exe' '.\workbench'
 ```
 
+[查看环境与服务检查、配置迁移和聊天备份说明](../../docs/0.6.md)
+
 ## 操作
 
 | 页面 | 用法 |

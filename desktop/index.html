@@ -42,6 +42,35 @@
   <div class="between"><h2>选择涂装</h2><label><input id="selenaHD" type="checkbox">希声精修</label></div>
   <select id="skin" aria-label="涂装" hidden></select><div id="looks" class="looks"></div>
   <p id="assetStatus" class="muted"></p>
+  <section class="group behavior" aria-label="互动与待机">
+   <div class="between"><h3>互动与待机</h3><span class="pill" id="behaviorStatus">准备中</span></div>
+   <div class="tools"><select aria-label="互动模式" id="behaviorMode"><option value="normal">日常 · 响应互动</option><option value="active">活泼 · 偶尔主动互动</option><option value="off">被动 · 手动播放</option></select><button id="returnIdle" class="soft" data-icon="reset">回到待机</button></div>
+   <div class="tools"><label><input type="checkbox" id="tapFeedback">点触反馈</label><label><input type="checkbox" id="gestures">上身动作</label><label><input type="checkbox" id="footLock">重心与锁足</label></div>
+   <p class="muted" id="behaviorNote"></p>
+  </section>
+  <details class="group performance" id="photo">
+   <summary>摄影室 <small>取景 · 定格 · 导出 PNG</small></summary>
+   <p class="muted">左键旋转，右键平移，滚轮推拉。收起摄影室后恢复常规显示。</p>
+   <div class="tools"><button id="photoPause">定格</button><input aria-label="动作时间轴" type="range" id="scrub" min="0" max="1000" value="0"><output id="stamp">0 s</output></div>
+   <div class="photoGrid">
+   <label>焦距 mm<input type="range" id="lens" min="24" max="105" value="45"><output>45</output></label>
+<label>景深强度<input type="range" id="aperture" min="0" max="100" value="0"><output>0</output></label>
+<label>焦点偏移 cm<input type="range" id="focusPlane" min="-90" max="90" value="0"><output>0</output></label>
+<label>描边 %<input type="range" id="lineWidth" min="0" max="180" value="100"><output>100</output></label>
+<label>主光角度 °<input type="range" id="keyAngle" min="-160" max="160" value="0"><output>0</output></label>
+<label>曝光 1/100 EV<input type="range" id="exposure" min="-100" max="100" value="0"><output>0</output></label>
+   </div>
+   <p class="muted" id="lensHint">景深、描边和布光需精修形象、均衡以上画质及非经典光照。</p>
+   <div id="photoMix" class="photoGrid">
+    <label><select id="photomood" aria-label="第一表情"><option value="">原表情</option></select><input aria-label="第一表情强度" type="range" id="moodPower" value="70"><output>70</output></label>
+    <label><select id="secondMood" aria-label="第二表情"><option value="">叠加表情</option></select><input aria-label="第二表情强度" type="range" id="secondPower" value="30"><output>30</output></label>
+   </div>
+   <div class="tools"><select id="poseList" aria-label="姿势收藏"></select><button id="poseSave">收藏</button><button id="poseRemove">移除</button></div>
+   <div class="tools"><select id="backdrop" aria-label="背景"><option value="clear">透明背景</option><option value="paper">纯色背景</option><option value="image">本地图片</option></select>
+    <input type="color" id="paperColor" aria-label="背景色" value="#e3e8fa"><label for="photoImage">选图</label><input hidden type="file" id="photoImage" accept="image/png,image/jpeg,image/webp"></div>
+   <div class="tools"><select id="photoSize" aria-label="输出长边"><option>1080</option><option selected>2160</option><option>3840</option></select><button id="photoSave" class="primary">保存照片</button><button id="photoReset">重置</button></div>
+   <p id="photoNote" role="status"></p>
+  </details>
   <section class="group">
    <div class="between"><h3>动作与视角</h3><label><input id="paused" type="checkbox">暂停动作</label></div>
    <div class="tools"><select id="motion" aria-label="选择动作"></select><button id="resetCamera" data-icon="reset">复位</button></div>
@@ -49,7 +78,7 @@
    <label>动作速度<input id="speed" type="range" min="0.25" max="2" step="0.25"><output for="speed"></output></label>
    <div id="moods" class="tools"></div>
   </section>
-  <details class="group performance"><summary>画质与性能</summary>
+  <details class="group performance"><summary>画质与性能</summary><p class="muted" id="budgetStatus"></p>
    <div class="settings"><label>场景<select id="profile"><option value="companion">日常陪伴</option><option value="gaming">游戏时节能</option><option value="focus">专注工作</option><option value="custom">自定义</option></select></label>
     <label>画质<select id="quality"><option value="low">节省显存</option><option value="balanced">均衡</option><option value="high">原始贴图</option></select></label>
     <label>帧率<select id="fps"><option>15</option><option>24</option><option>30</option><option>60</option></select></label>
@@ -62,6 +91,8 @@
    <div class="between"><h3>自动朗读回复</h3><input id="voice" type="checkbox" aria-label="自动朗读回复"></div>
    <label>播放音量<input id="volume" type="range" min="0" max="1" step="0.05"><output for="volume"></output></label>
    <div id="lipSlot"></div>
+   <div class="between"><label for="voiceTone">朗读语气</label><select id="voiceTone" aria-describedby="toneHint"></select></div>
+   <small id="toneHint" aria-live="polite"></small>
   </section>
   <section class="group">
    <h3>试听文本</h3><textarea id="sample" maxlength="600" rows="3" aria-label="试听文本">指挥官，我在。今天也一起听听音乐吧。</textarea>

@@ -69,3 +69,16 @@ raw/
 *.exe
 .DS_Store
 Thumbs.db
+
+iris.local.json*
+/voice-engines/
+/voice-engine.json
+/voice-engine.tmp
+
+# Private role files and generated conversation snapshots
+SOUL.md
+IDENTITY.md
+CHARACTER_CANON.md
+USER.md
+persona.md
+chat.json

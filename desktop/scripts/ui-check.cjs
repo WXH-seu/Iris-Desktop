@@ -1,5 +1,34 @@
 const fs=require('node:fs'),path=require('node:path');
 const probe=`
+window.checkDelivery=async(wav)=>{
+ const original=api.invoke;
+ const check=(value,info)=>{if(!value)throw Error('voice delivery '+info)};
+ try{
+  for(const streaming of [false,true]){
+   api.invoke=async(k,arg)=>{
+    if(k==='speechUnits')return [];
+    if(k!=='speakStream')return original(k,arg);
+    if(!streaming)return wav;
+    for(let i=0;i<2;i++)await handleEvent({event:'speechPart',payload:{generation:arg.generation,wav}});
+    return null;
+   };
+   const mode=streaming?'care':'joy';
+   $('voiceTone').value=mode;$('voiceTone').dispatchEvent(new Event('change'));
+   await new Promise(r=>setTimeout(r,60));
+   check(prefs.voiceTone===mode,'setting');
+   check(await speak('指挥官，你好。'),'start');
+   check(spokenCue?.cue.mood===mode,'mood');
+   check(!!lipTrack&&!!expression,'lip');
+   if(streaming)check(lipTrack.tracks.length===2,'stream clock');
+   else check(Math.abs(lipTrack.duration-currentAudio.duration)<.025,'audio clock');
+   for(let i=0;i<6;i++)advanceFrame(.05);
+   check(expression.mix[mode]>.35&&behavior.brain.state==='speaking','expression');
+   stopAudio();
+   check(!spokenCue&&!lipTrack&&!currentAudio&&expression.cueEnds<=expression.time,'cleanup');
+  }
+ }finally{api.invoke=original;stopAudio();await updateSettings({voiceTone:'auto'});}
+ return true;
+};
 window.studio=async(id)=>{
  if($('skin').value!==id)await loadSkin(id);
  const head=nodes[model.userData.anchors?.head];

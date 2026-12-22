@@ -75,6 +75,17 @@ export class ExpressionRig{
   if(this.gaze)Object.assign(this.gaze,{x:0,y:0,yaw:0,pitch:0});
   this.cueEnds=0;this.mix&&Object.keys(this.mix).forEach(k=>this.mix[k]=0);
  }
+ preview(pairs){
+  if(!this.valid)return;
+  const weights={};let total=0;
+  for(const [key,power] of pairs)if(Object.hasOwn(presets,key)){
+   total+=power;
+   for(const [name,v] of Object.entries(presets[key]))weights[name]=(weights[name]??0)+v*power;
+  }
+  if(!total)return;
+  for(const name in weights)weights[name]/=total;
+  for(const group of ['brow','mouth','lid'])blend(this.face,this.groups[group],weights,clamp(total));
+ }
  blinkStep(dt,sleep){
   if(this.time<this.blinkAt){this.blink=0;return;}
   const length=sleep ? .34 : .184;
@@ -89,7 +100,7 @@ export class ExpressionRig{
    this.blinkAt=this.time+(this.double ? .095 : 2.35+this.random()*(sleep?4.6:3.25));
   }
  }
- step(dt,{prefs,camera,pointer,busy=false,speaking=false,lip=null,idle=false,inactive=0,hour=new Date().getHours()}){
+ step(dt,{liveCue=null,prefs,camera,pointer,behavior='idle',busy=false,speaking=false,lip=null,idle=false,inactive=0,hour=new Date().getHours()}){
   if(!this.valid)return;
   this.restore();
   const {emotions,naturalIdle,followPointer,lipSync}=prefs;
@@ -110,10 +121,11 @@ export class ExpressionRig{
   const phase=this.time-this.poseStart;
   const weight=naturalIdle&&quiet?smooth(phase/1.1)*(1-smooth((phase-3.1)/1.4)):0;
   const pose=[[.48,.08,.036],[-.40,.23,-.042],[.07,-.31,.023],[-.16,.06,.057]][Math.max(this.pose,0)];
-  const rest=naturalIdle&&late&&quiet&&inactive>55&&this.idle>10;
-  const active=this.time<this.cueEnds;
-  const mood=busy&&!speaking?'think':active?this.cue.mood:rest?'sleepy':'calm';
-  const amount=busy&&!speaking ? .64 : active ? this.cue.intensity : rest ? .56 : .22;
+  const rest=naturalIdle&&quiet&&(behavior==='rest'||(late&&inactive>55&&this.idle>10));
+  const active=!!liveCue||this.time<this.cueEnds;
+  const cue=liveCue??this.cue;
+  const mood=busy&&!speaking?'think':active?cue.mood:rest?'sleepy':behavior==='listening'?'care':'calm';
+  const amount=busy&&!speaking ? .64 : active ? cue.intensity : rest ? .56 : behavior==='listening'?.44:.22;
   const expression={};
   for(const [key,values] of Object.entries(presets)){
    const k=this.mix[key]=emotions?chase(this.mix[key],mood===key?amount:0,4.7,dt):0;
@@ -160,7 +172,7 @@ export class ExpressionRig{
    pupil05:m.surprise*.18,pupil06:naturalIdle ? .12+.06*Math.sin(this.time*1.22):0};
   blend(this.eye,this.groups.pupil,pupils,Math.max(this.eyeFocus,m.surprise));
   const t=this.time;
-  const nod=m.joy*.052*Math.sin(t*5.1)-m.care*.033-m.sleepy*.05+m.surprise*.048;
+  const nod=(behavior==='listening'?.021*Math.sin(t*3.4):0)+m.joy*.052*Math.sin(t*5.1)-m.care*.033-m.sleepy*.05+m.surprise*.048;
   const talk=naturalIdle?this.voiceGain*Math.sin(t*4.5)*.013:0;
   const yaw=g.yaw*.134,pitch=g.pitch*.105+nod+talk;
   const roll=weight*pose[2]+m.think*.062-m.care*.037+m.shy*.051;

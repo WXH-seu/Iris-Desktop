@@ -1,3 +1,4 @@
+import {toneOptions} from './delivery.mjs';
 import http from 'node:http';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import fs from 'node:fs';
@@ -32,7 +33,12 @@ export function validateSettings(input){
  const bounds={scale:[65,135],volume:[0,1],speed:[.25,2],fps:[15,60],idleFps:[1,30]};const clean={};
  for(const [key,value]of Object.entries(input)){
   if(key in bounds){const [min,max]=bounds[key];if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)throw Error(`${({scale:'大小',volume:'音量',speed:'动作速度',fps:'帧率',idleFps:'待机帧率'})[key]}须在 ${min}～${max} 之间`);clean[key]=value;}
-  else if(['voice','paused','effects','selenaHD','lipSync','emotions','naturalIdle','followPointer'].includes(key)){if(typeof value!=='boolean')throw Error(`${key} 必须是开关`);clean[key]=value;}
+  else if(['voice','paused','effects','selenaHD','lipSync','emotions','naturalIdle','followPointer','gestures','tapFeedback','footLock'].includes(key)){if(typeof value!=='boolean')throw Error(`${key} 必须是开关`);clean[key]=value;}
+  else if(key==='voiceTone'){
+   if(typeof value!=='string'||!Object.hasOwn(toneOptions,value))throw Error('语气设置无效');
+   clean[key]=value;
+  }
+  else if(key==='behaviorMode'){if(!['off','normal','active'].includes(value))throw Error('互动模式无效');clean[key]=value;}
   else if(key==='lighting'){if(!['daylight','sunset','moon','auto','classic'].includes(value))throw Error('光照选项无效');clean[key]=value;}
   else if(key==='dynamics'){if(!['natural','gentle','off'].includes(value))throw Error('物理选项无效');clean[key]=value;}
   else if(key==='quality'){if(!['low','balanced','high'].includes(value))throw Error('画质选项无效');clean[key]=value;}

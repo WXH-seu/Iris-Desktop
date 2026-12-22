@@ -1,4 +1,5 @@
-import {app,BrowserWindow,ipcMain,Menu,Tray,shell,nativeImage} from 'electron';
+import {settings,normalize,saveLocal,readJson,configFile} from '../../core/environment.mjs';
+import {dialog,app,BrowserWindow,ipcMain,Menu,Tray,shell,nativeImage} from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import {root,call,location} from './services.mjs';
@@ -29,6 +30,37 @@ else{
    if(event.sender!==win.webContents)throw Error('未知窗口');
    if(fixture)return fixture.handle(action,value);
    if(localCheck&&!['current','status','startupState'].includes(action))throw Error('read-only verification');
+   if(action==='restoreConfig'){
+    if(!fs.existsSync(configFile+'.bak'))throw Error('没有上一版配置');
+    const previous=normalize(readJson(configFile+'.bak'));
+    saveLocal(previous);return true;
+   }
+   if(action==='choose'){
+    const markers={python:'python.exe',gpt:'GPT_SoVITS/TTS_infer_pack/TTS.py',assets:'catalog.json'};
+    if(!Object.hasOwn(markers,value))throw Error('无效目录类型');
+    const file=value==='python';
+    const r=await dialog.showOpenDialog(win,{title:file?'选择可信环境的 python.exe':'选择本地资源目录',properties:[file?'openFile':'openDirectory']});
+    if(r.canceled)return false;
+    const p=r.filePaths[0];
+    if(file?path.basename(p).toLowerCase()!=='python.exe':!fs.existsSync(path.join(p,markers[value])))throw Error('未找到 '+markers[value]);
+    saveLocal({...settings(),[value]:p});return true;
+   }
+   if(action==='options'){saveLocal({...settings(),...normalize(value,{portable:true})});return true;}
+   if(action==='transfer'){
+    const filters=[{name:'Iris',extensions:['json']}];
+    if(value==='export'){
+     const r=await dialog.showSaveDialog(win,{defaultPath:'iris-options.json',filters});
+     if(r.canceled)return false;
+     fs.writeFileSync(r.filePath,JSON.stringify(normalize(settings(),{portable:true}),null,2),{flag:'wx'});return true;
+    }
+    if(value!=='import')throw Error('无效操作');
+    const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters});
+    if(r.canceled)return false;
+    if(fs.statSync(r.filePaths[0]).size>16384)throw Error('配置文件过大');
+    const data=readJson(r.filePaths[0]);
+    if(!data?.version||!Object.hasOwn(data,'adaptive'))throw Error('请选择 Iris 选项文件');
+    saveLocal({...settings(),...normalize(data,{portable:true})});return true;
+   }
    if(action==='quit'){setImmediate(quit);return true;}
    if(action==='directory'){
     if(await shell.openPath(location(value)))throw Error('无法打开目录');

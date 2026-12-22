@@ -1,3 +1,4 @@
+import {readVoice,settings} from '../core/environment.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -5,24 +6,29 @@ import {pathToFileURL} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {VoiceEndpoint} from './voice-endpoint.mjs';
 import {desktopExpression} from './emotion.mjs';
-import {DshEngine} from '../harness/engine.mjs';
+
 export const sessionKey='agent:main:iris-desktop';
 const openclaw=path.join(process.env.APPDATA,'npm/node_modules/openclaw');
 export class IrisBackend {
  constructor(onEvent=()=>{},{engine='openclaw',dshOptions={}}={}){this.onEvent=onEvent;this.engine=engine;this.dshOptions=dshOptions;this.connected=false;this.connectionId=0;this.voiceEndpoint=new VoiceEndpoint();this.voiceState={ready:false,state:'checking'};}
  async connect(){
   const connectionId=++this.connectionId,valid=()=>this.connectionId===connectionId;
+  if(this.engine==='dsh'&&!settings().harness)this.engine='openclaw';
   if(this.engine==='dsh'){
+   if(!this.dsh){
+   const {DshEngine}=await import('../harness/engine.mjs').catch(()=>{throw Error('请安装 harness 依赖，或选择原有完整功能');});
+   if(!valid())return false;
    this.dsh??=new DshEngine({...this.dshOptions,desktopExpression,identity:{agentId:'main',messageChannel:'webchat',sessionKey},onEvent:e=>{if(e.event==='tool')this.onEvent({event:'agent',payload:{sessionKey,stream:'tool',data:{name:e.name,phase:'start'}}});}});
-   try{await this.dsh.connect();if(!valid())return false;this.connected=true;this.onEvent({event:'connection',payload:{connected:true,engine:this.engine}});return true;}catch(e){if(!valid())return false;this.connected=false;this.onEvent({event:'connection',payload:{connected:false,engine:this.engine,error:e.message}});throw e;}
+   }
+   try{await this.dsh.connect();if(!valid())return false;this.connected=true;this.onEvent({event:'connection',payload:{connected:true,engine:this.engine}});return true;}catch(e){if(!valid())return false;this.connected=false;this.onEvent({event:'connection',payload:{connected:false,engine:this.engine,error:e.code==='ENOENT'?'未找到 OpenClaw 配置或运行环境，请在工作台诊断页检查':e.message}});throw e;}
   }
-  this.client?.stop();
+  this.client?.stop();this.connected=false;
   const cfg=JSON.parse(fs.readFileSync(path.join(os.homedir(),'.openclaw/openclaw.json'),'utf8'));
   const {GatewayClient}=await import(pathToFileURL(path.join(openclaw,'dist/plugin-sdk/gateway-runtime.js')));
   return new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>valid()?reject(Error('Iris 网关连接超时，请确认 OpenClaw 已启动。')):resolve(false),25000);
    this.client=new GatewayClient({url:`ws://127.0.0.1:${cfg.gateway?.port??18789}`,token:cfg.gateway?.auth?.token,password:cfg.gateway?.auth?.password,
-    clientName:'cli',clientDisplayName:'Iris Desktop',clientVersion:'0.4.0',mode:'cli',role:'operator',scopes:['operator.write'],caps:['tool-events'],
+    clientName:'cli',clientDisplayName:'Iris Desktop',clientVersion:'0.7.0',mode:'cli',role:'operator',scopes:['operator.write'],caps:['tool-events'],
     onHelloOk:()=>{clearTimeout(timer);if(!valid()){resolve(false);return;}this.connected=true;this.onEvent({event:'connection',payload:{connected:true,engine:this.engine}});resolve(true);},
     onConnectError:e=>{if(valid())this.onEvent({event:'connection',payload:{connected:false,error:e.message}});},
     onClose:()=>{if(valid()){this.connected=false;this.onEvent({event:'connection',payload:{connected:false}});}},
@@ -40,9 +46,10 @@ export class IrisBackend {
   return {runId};
  }
  async abort(){if(this.engine!=='dsh')return this.client.request('chat.abort',{sessionKey});const run=this.run;if(run){run.controller.abort();await run.promise;}return true;}
- async switchEngine(engine){if(!['dsh','openclaw'].includes(engine))throw Error('聊天方式无效');if(this.run||this.legacyRunId)throw Error('请先等待回复完成或停止，再切换聊天方式');if(engine===this.engine&&this.connected)return true;this.connectionId++;await this.dsh?.close();this.client?.stop();this.engine=engine;this.connected=false;this.onEvent({event:'engine',payload:{engine}});return this.connect();}
+ async switchEngine(engine){if(engine==='dsh'&&!settings().harness)throw Error('请先在工作台启用 DSH');if(!['dsh','openclaw'].includes(engine))throw Error('聊天方式无效');if(this.run||this.legacyRunId)throw Error('请先等待回复完成或停止，再切换聊天方式');if(engine===this.engine&&this.connected)return true;this.connectionId++;await this.dsh?.close();this.client?.stop();this.engine=engine;this.connected=false;this.onEvent({event:'engine',payload:{engine}});return this.connect();}
  async approve(id,decision){if(!['allow-once','deny'].includes(decision))throw Error('无效审批');return this.client.request('exec.approval.resolve',{id,decision});}
  async pgr(text){
+  if(!settings().pgr)throw Error('桌面固定查询已停用，请在工作台重新启用');
   if(!/^\/pgr(?:\s|$)/i.test(text))throw Error('仅支持 /pgr 固定查询。');
   const {createCommand}=await import('../pgr-plugin/commands.mjs');
   const {Store,HuaxuClient}=await import('../pgr-plugin/lib.mjs');
@@ -50,19 +57,37 @@ export class IrisBackend {
   // Same session owner as native webchat tools; no QQ identity is reused.
   return createCommand(()=>this.pgrClient).handler({isAuthorizedSender:true,args:text.replace(/^\/pgr\s*/i,''),channel:'webchat',sessionKey});
  }
- readVoice(){return JSON.parse(fs.readFileSync(new URL('../voice.json',import.meta.url),'utf8'));}
- async speak(input){
+ readVoice(){return readVoice();}
+ async speak(input,onChunk){
   if(typeof input!=='string'||!input.trim())throw Error('没有可朗读的文字');
   const voice=this.readVoice();
   await this.stopSpeech();const requestId=randomUUID();this.voiceRequestId=requestId;const controller=this.voiceAbort=new AbortController();
   try{
    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(120000)]);
    const r=await this.voiceEndpoint.post(voice,'/v1/audio/speech',{
-    model:voice.model,voice:voice.voice,input:input.slice(0,600),response_format:'wav',request_id:requestId
+    model:voice.model,voice:voice.voice,input:input.slice(0,600),response_format:'wav',request_id:requestId,channel:'desktop',stream:!!onChunk
    },signal);
    if(!r.ok){
     const hint={400:'没有可朗读的文字或语音配置不匹配',401:'请检查本地语音凭据',409:'朗读已取消',429:'语音队列已满，请稍后重试',500:'模型加载或合成失败，请查看 integrations/iris/logs/service.log'};
     throw Error(hint[r.status]??('语音服务 HTTP '+r.status));
+   }
+   if(onChunk&&r.headers.get('content-type')?.startsWith('application/x-ndjson')){
+    let pending='',done=false,count=0;
+    for await(const bytes of r.body){
+     signal.throwIfAborted();
+     pending+=Buffer.from(bytes).toString('ascii');
+     if(pending.length>16000000)throw Error('语音分段过大');
+     const lines=pending.split('\n');pending=lines.pop();
+     for(const line of lines){
+      const part=JSON.parse(line);
+      if(part.error)throw Error(part.error==='cancelled'?'朗读已取消':'分段合成中断，请重试');
+      if(part.done){done=true;continue;}
+      if(done||typeof part.wav!=='string'||!part.wav.startsWith('UklGR'))throw Error('无效的语音分段');
+      onChunk(part.wav);count++;
+     }
+    }
+    if(!count||!done||pending)throw Error('语音分段不完整');
+    return null;
    }
    const audio=Buffer.from(await r.arrayBuffer());
    if(audio.length<=44||audio.toString('ascii',0,4)!=='RIFF'||audio.toString('ascii',8,12)!=='WAVE')throw Error('语音服务未返回有效的 WAV 音频');

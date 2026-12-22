@@ -96,7 +96,7 @@ export class SecondaryMotion{
   this.restore();this.initial=false;this.time=0;this.breathTime=0;
   this.model.updateMatrixWorld(true);
  }
- step(dt,strength=1,idle=true,breathing=1){
+ step(dt,strength=1,idle=true,breathing=1,drag=null){
   this.restore();
   if(!Number.isFinite(dt)||dt<=0||dt>.25||strength<=0){this.reset();return;}
   this.time+=dt;
@@ -127,6 +127,10 @@ export class SecondaryMotion{
    const wind=length*l.wind*(.78*Math.sin(t*1.71+l.target.y*3.4)+.22*Math.sin(t*2.34+l.phase));
    for(let j=1;j<=steps;j++){
     goal.lerpVectors(l.last,l.target,j/steps);
+    if(drag){
+     const leverage=Math.min(.026,length*.18);
+     goal.x+=leverage*drag.x;goal.y-=leverage*drag.y;
+    }
     goal.x+=wind;goal.z+=wind*.47;goal.y-=Math.min(.00085,length*.014);
     l.velocity.addScaledVector(tmp.subVectors(goal,l.particle),k*h).multiplyScalar(decay);
     l.particle.addScaledVector(l.velocity,h);

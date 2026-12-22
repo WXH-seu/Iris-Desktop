@@ -3,14 +3,10 @@ import {fileURLToPath,pathToFileURL} from 'node:url';import {randomUUID} from 'n
 import {DeepSeekHarness} from '@deepseek-ai/dsh-sdk-client';
 import {ownerIdentity,ownerId,classifyTask,safeMetrics,writeIntents} from './policy.mjs';
 import {MemoryPolicyStore} from './memory-policy.mjs';
+import {refreshRole} from './persona.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const openclaw=path.join(process.env.APPDATA,'npm/node_modules/openclaw');
 function atomic(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=file+'.tmp';fs.writeFileSync(tmp,typeof value==='string'?value:JSON.stringify(value,null,2),{mode:0o600});fs.renameSync(tmp,file);}
-function persona(workspace,privateContext=true){
- const parts=['你是伊利斯 Iris，继续遵守以下人设，使用中文交流。普通聊天简洁自然，不提框架或开发工具。游戏事实必须使用 pgr 工具。没有字段、隐私限制、网络失败或榜单未找到 UID 时立即说明，不猜测。未知段位与 Huaxu 编号的映射需要询问用户，不枚举分区。一次普通查询通常最多两次调用，已有结果即回答。用户只是聊天或询问角色故事时不必查询账号。仅用户明确要求时绑定/解绑或保存快照。时间直接引用程序的北京时间字段。请勿把榜单队伍称为满配。你没有文件、系统命令、主动发消息或定时任务工具，需要这些功能时告知用户切换“原有完整功能”。不要假装执行了不可用操作。'];
- for(const name of ['SOUL.md','IDENTITY.md','CHARACTER_CANON.md',...(privateContext?['USER.md']:[])]){const p=path.join(workspace,name);if(fs.existsSync(p))parts.push(`\n--- ${name} ---\n`+fs.readFileSync(p,'utf8'));}
- return parts.join('\n');
-}
 export async function resolveCredentials(cfg){
  if(typeof cfg.models?.providers?.deepseek?.apiKey==='string')return cfg.models.providers.deepseek.apiKey;
  const {resolveApiKeyForProvider}=await import(pathToFileURL(path.join(openclaw,'dist/plugin-sdk/provider-auth-runtime.js')));
@@ -35,7 +31,8 @@ export class DshEngine {
   const startingRun=this.active,generation=this.generation;
   const cfg=JSON.parse(fs.readFileSync(path.join(os.homedir(),'.openclaw/openclaw.json'),'utf8'));const key=this.credentials??await resolveCredentials(cfg);
   if(startingRun?.cancelled||generation!==this.generation)throw Error('已停止');
-  const workspace=cfg.agents.defaults.workspace;atomic(this.personaPath,persona(workspace,['webchat','internal','cli'].includes(this.identity.messageChannel))+(this.desktopExpression?'\n'+this.desktopExpression.instruction:''));atomic(this.contextPath,this.context());
+  const workspace=this.workspace=cfg.agents.defaults.workspace;
+  refreshRole(this,atomic);atomic(this.contextPath,this.context());
   const disabled=['persistent-bash','persistent-pwsh','terminal-bash','terminal-pwsh','pty','tool-fs','tool-working-directory','plugin-package-inventory-deepseek'];
   const patches=disabled.map(id=>({id,disabled:true}));
   if(this.memoryPolicy.compaction)patches.push({id:'compaction-basic',config:this.memoryPolicy.compaction});
@@ -54,6 +51,7 @@ export class DshEngine {
    const cancelled=new Promise((_,reject)=>{abort=()=>{active.cancelled=true;this.harness?.close().catch(()=>{});reject(Error(signal?.aborted?'已停止':'处理超时，请稍后重试'));};timer=setTimeout(abort,timeoutMs);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();});
    await Promise.race([this.connect(),cancelled]);if(active.cancelled||signal?.aborted)throw Error('已停止');
    const task=classifyTask(text,this.previousTask);if(task==='command')throw Error('/pgr 应由固定查询程序处理');this.previousTask=task;
+   if(this.workspace)refreshRole(this,atomic);
    atomic(this.contextPath,this.context(active.id,task,writeIntents(text)));this.messages.push({role:'user',content:[{type:'text',text}],at:Date.now()});this.persistHistory();
    const result=await Promise.race([this.harness.run(text,{sessionId:this.sessionId,onNotification:n=>{if(n.method==='session.event'){const e=n.params.event;if(e.type==='tool/call')this.onEvent({event:'tool',name:e.data.name,requestId:active.id});}}}),cancelled]);
    const terminal=result.events.filter(e=>e.type==='turn/end').at(-1)?.data?.reason;

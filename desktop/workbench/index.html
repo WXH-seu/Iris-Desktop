@@ -40,7 +40,9 @@
    <div class="looks" id="looks"></div>
    <div class="tools"><label class="field">动作<select id="motion" data-active></select></label><button class="soft" data-pet="motion" data-icon="play">播放动作</button><label class="switch">暂停<input type="checkbox" id="paused" data-setting="paused"></label><label class="switch">特效<input type="checkbox" id="effects" data-setting="effects"></label></div>
    <div class="pair"><label class="range">大小<input type="range" id="scale" min="65" max="135" step="1" data-setting="scale"><output id="scaleOut"></output></label><label class="range">速度<input type="range" id="speed" min="0.25" max="2" step="0.25" data-setting="speed"><output id="speedOut"></output></label></div>
-   <div class="tools" id="life"><label class="switch">希声精修<input type="checkbox" id="selenaHD" data-setting="selenaHD"></label><label class="switch">自然待机<input type="checkbox" id="naturalIdle" data-setting="naturalIdle"></label><label class="switch">对话表情<input type="checkbox" id="emotions" data-setting="emotions"></label><label class="switch">视线跟随<input type="checkbox" id="followPointer" data-setting="followPointer"></label></div>
+   <div class="tools"><label class="field">互动<select id="behaviorMode" data-setting="behaviorMode"><option value="normal">日常</option><option value="active">活泼</option><option value="off">被动</option></select></label><span class="pill" id="behaviorStatus">等待桌宠</span><button data-pet="idle" data-icon="reset">回到待机</button></div>
+   <div class="tools"><label class="switch">点触反馈<input type="checkbox" id="tapFeedback" data-setting="tapFeedback"></label><label class="switch">自然待机<input type="checkbox" id="naturalIdle" data-setting="naturalIdle"></label><label class="switch">视线跟随<input type="checkbox" id="followPointer" data-setting="followPointer"></label><label class="switch">上身动作<input type="checkbox" id="gestures" data-setting="gestures"></label><label class="switch">重心与锁足<input type="checkbox" id="footLock" data-setting="footLock"></label></div>
+   <div class="tools" id="life"><label class="switch">希声精修<input type="checkbox" id="selenaHD" data-setting="selenaHD"></label><label class="switch">对话表情<input type="checkbox" id="emotions" data-setting="emotions"></label></div>
   </article>
   <article><h2>画质与性能</h2><div class="tools">
    <label class="field">场景<select id="profile" data-setting="profile"><option value="companion">日常陪伴</option><option value="gaming">游戏时节能</option><option value="focus">专注工作</option><option value="custom">自定义</option></select></label>
@@ -52,6 +54,24 @@
   <article><h2>战双快捷查询</h2><div class="tools"><input id="query" value="/pgr 帮助" placeholder="/pgr 玩家 cn UID" aria-label="查询指令" data-active><button class="" data-pet="query" data-icon="search">查询</button></div><div class="tools" id="presets"></div><p id="result"></p></article>
  </section>
  <section id="audio" hidden>
+  <article class="voices">
+   <div class="between"><h2>桌宠语音引擎</h2><span class="pill">本机合成</span></div>
+   <div id="engines" role="group" aria-label="选择桌宠语音引擎">
+    <button data-engine="gpt"><strong>GPT-SoVITS</strong><small>专属音色 · 默认</small></button>
+    <button data-engine="cosy"><strong>CosyVoice 3</strong><small>中文语调 · 分段播放</small></button>
+    <button data-engine="qwen"><strong>Qwen3-TTS</strong><small>参考克隆 · 等待较长</small></button>
+    <button data-engine="cosy14"><strong>希声 · Cosy</strong><small>第 2 轮微调 · 分段播放</small></button>
+    <button data-engine="qwen14"><strong>希声 · Qwen</strong><small>第 2 轮微调 · 整句播放</small></button>
+    <button data-engine="cosyFit"><strong>声学补训 · Cosy</strong><small>实验版 · 分段播放</small></button>
+    <button data-engine="qwenFit"><strong>声学补训 · Qwen</strong><small>实验版 · 整句播放</small></button>
+   </div>
+   <div class="delivery">
+    <label for="voiceTone">朗读语气</label>
+    <select id="voiceTone" data-setting="voiceTone" aria-describedby="toneHint"></select>
+    <small id="toneHint" aria-live="polite"></small>
+   </div>
+   <p id="engineNote" aria-live="polite">切换仅影响桌宠，QQ 继续用 GPT-SoVITS。</p>
+  </article>
   <article><div class="between"><h2>本机语音服务</h2><span class="pill" id="audioStatus"></span></div>
    <div class="audioRow"><div class="wave"><i style="height:12%"></i><i style="height:44%"></i><i style="height:66%"></i><i style="height:71%"></i><i style="height:59%"></i><i style="height:36%"></i><i style="height:14%"></i><i style="height:33%"></i><i style="height:41%"></i><i style="height:37%"></i><i style="height:26%"></i><i style="height:16%"></i><i style="height:12%"></i><i style="height:16%"></i><i style="height:26%"></i><i style="height:36%"></i><i style="height:37%"></i><i style="height:27%"></i><i style="height:17%"></i><i style="height:42%"></i><i style="height:63%"></i><i style="height:70%"></i><i style="height:60%"></i><i style="height:35%"></i><i style="height:22%"></i><i style="height:52%"></i><i style="height:70%"></i><i style="height:71%"></i><i style="height:55%"></i><i style="height:29%"></i><i style="height:21%"></i><i style="height:39%"></i><i style="height:44%"></i><i style="height:38%"></i><i style="height:26%"></i><i style="height:15%"></i><i style="height:12%"></i><i style="height:16%"></i><i style="height:26%"></i><i style="height:34%"></i><i style="height:33%"></i><i style="height:22%"></i><i style="height:24%"></i><i style="height:47%"></i><i style="height:65%"></i><i style="height:68%"></i><i style="height:54%"></i><i style="height:26%"></i></div><div><h3 id="voiceName">GPT-SoVITS</h3><small id="audioInfo"></small></div></div>
    <div class="tools"><button class="primary" data-do="voiceStart" data-icon="play">启动服务</button><button class="" data-do="warmup" data-icon="star">预热模型</button><button class="" data-do="unload" data-icon="moon">释放显存</button></div>
@@ -76,6 +96,20 @@
  </article></section>
  <section id="startup" hidden><article class="between"><div class="row"><span class="medal" data-icon="globe"></span><div><h2>OpenClaw Agent</h2><small>使用现有的 Windows 网关计划任务。</small></div></div><label class="switch">读取中<input type="checkbox" id="bootagent" data-boot="agent" disabled></label></article><article class="between"><div class="row"><span class="medal" data-icon="home"></span><div><h2>管理工作台</h2><small>登录后启动到托盘，不弹出窗口。</small></div></div><label class="switch">读取中<input type="checkbox" id="bootapp" data-boot="app" disabled></label></article><article class="between"><div class="row"><span class="medal" data-icon="skin"></span><div><h2>伊利斯桌宠</h2><small>登录后自动打开桌宠窗口。</small></div></div><label class="switch">读取中<input type="checkbox" id="bootpet" data-boot="pet" disabled></label></article></section>
  <section id="diag" hidden>
+  <article id="environment">
+   <div class="between"><h2>环境与服务</h2><button data-do="doctor" data-icon="pulse">重新检测</button></div>
+   <div id="checks" aria-live="polite"></div>
+   <div class="tools"><button data-pet="retryModel">重载角色</button><button data-pet="reconnect">重连对话</button><button data-do="voiceStart">启动语音</button><button data-do="memoryCheck">检查查询库</button></div>
+  </article>
+  <article><h2>本机配置</h2><div id="localPaths"></div>
+   <div class="tools"><label><input id="adaptive" type="checkbox"> 自适应画质</label><label><input id="pgr" type="checkbox"> 固定查询</label><label><input id="harness" type="checkbox"> DSH</label></div>
+   <p>开关仅影响桌宠。修改后请重启桌宠，已运行的语音服务需单独重启。导入导出仅包含这三个开关。</p>
+   <div class="tools"><button data-do="importOptions">导入选项</button><button data-do="exportOptions">导出选项</button><button data-do="restoreConfig">还原上次配置</button></div>
+  </article>
+  <article><h2>桌面聊天记录</h2>
+   <div class="tools"><button data-do="historyCopy">本机备份</button><select aria-label="聊天备份" id="historyCopies"></select><button data-do="historyRestore">恢复记录</button></div>
+   <p>仅包含 DSH 桌面聊天列表。备份含私人对话，保存在本机。恢复前请退出桌宠，当前记录会自动备份。</p>
+  </article>
   <article><h2>本机检查</h2><div class="tools"><button class="primary" data-do="refresh" data-icon="pulse">运行检查</button><button class="" data-do="export" data-icon="export">导出状态摘要</button><button class="" data-pet="diagnostics" data-icon="chip">桌宠资源诊断</button></div><p>状态摘要只含时间和运行状态，不含账号、密钥或对话内容。</p></article>
   <article><h2>快捷目录</h2><div class="tools"><button class="" data-do="config" data-icon="folder">配置</button><button class="" data-do="workspace" data-icon="folder">角色</button><button class="" data-do="models" data-icon="folder">Blender 工程</button><button class="" data-do="logs" data-icon="folder">网关日志</button><button class="" data-do="reports" data-icon="folder">状态摘要</button></div></article>
   <article><h2>本次操作记录</h2><ol id="log"></ol></article>

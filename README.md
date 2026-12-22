@@ -12,6 +12,12 @@ Windows · Electron · Three.js · OpenClaw · GPT-SoVITS
 
 </div>
 
+**聊天更新**　[角色设定生效与恢复](#chat-role) · [多语音引擎](docs/voice-engines.md) · [朗读语气](desktop/README.md)
+
+**0.7 新功能**　[点触互动、对话动作与自然待机](docs/0.7.md)
+
+**0.6 新功能**　[摄影室、动态画质、环境检测与备份恢复](docs/0.6.md)
+
 <a id="preview"></a>
 ## 两个窗口，分别做什么？
 
@@ -151,6 +157,22 @@ openclaw.cmd gateway status
 3. 重启桌宠，在「对话」切换聊天方式。使用现有网关时选「原有完整功能」。选择「Iris · 聊天与游戏」使用 DeepSeek Harness 时需在 OpenClaw 中配置 DeepSeek 凭据，并确保 Node.js 位于 `C:/Program Files/nodejs/node.exe`。两种模式的历史分别保存。
 4. 发送一条简短消息确认回复。文字会交给所选模型服务处理，真实对话和工作台的模型测试可能产生费用。
 
+<a id="chat-role"></a>
+### 角色设定生效与恢复
+
+升级源码后，从托盘退出旧版桌宠和工作台，再重新启动。若 QQ 使用已链接的 Iris 插件，也请重启 OpenClaw 网关。此后在「Iris · 聊天与游戏」模式下，保存角色文件后发送下一条消息即可加载修改，无需清空历史。
+
+| 工作区文件 | 内容 | 桌宠 | QQ 私聊与群聊 |
+| --- | --- | --- | --- |
+| `SOUL.md` | 语气、表达习惯和行为边界 | 读取 | 读取 |
+| `IDENTITY.md` | 名称和角色身份 | 读取 | 读取 |
+| `CHARACTER_CANON.md` | 可选的角色背景与故事 | 读取 | 读取 |
+| `USER.md` | 个人偏好 | 读取 | 不读取 |
+
+如果语气突然变化，先打开工作台「诊断与记录」查看「聊天角色」，再到「角色编辑」核对文件和可用备份。若工作区已变回初始模板，且上次的角色副本含有角色背景，聊天引擎会暂停本次请求并保留副本。确认 `agents.defaults.workspace` 指向正确目录后，从自己的备份恢复设定并重试。公开仓库不包含私人角色文档。
+
+所选模型服务会收到该渠道加载的角色内容。请勿将个人资料写入 QQ 共用的三个文件。
+
 ### QQ 与战双插件
 
 桌宠内的固定查询可直接使用。要在 OpenClaw 中启用 `/pgr` 或 `/iris`，先单独配置 QQ 机器人渠道，再按需链接插件。Harness 插件依赖其上级目录中的模块，请保留完整仓库结构。
@@ -233,7 +255,7 @@ Invoke-RestMethod http://127.0.0.1:9881/health |
 
 正常时显示 `iris-voice`、`v1` 和 `gpt-sovits-v1`。首次请求前 `loaded` 可以为 `False`。打开桌宠「声音」，输入短句并点击试听。第一次加载较慢，听到声音后再打开自动朗读。
 
-- **后台启动**　`./start.ps1` 和桌宠自动启动默认使用 `$HOME/miniforge3/envs/GPTSoVits/pythonw.exe`。其他环境可继续使用前台方式。更换配置后，先结束自己启动的旧服务，再重新启动。
+- **后台启动**　`./start.ps1` 和桌宠会查找 GPTSoVits 环境中的 `python.exe`。可在工作台「诊断与记录」中选择解释器和项目根目录。更换配置前请先结束自己启动的旧服务。
 - **QQ 自动语音**　首次使用时运行 `Copy-Item ./tts-prefs.example.json ./tts-prefs.json -Confirm`，保留已有的偏好文件。需在宿主的语音设置中关联该偏好文件，并配置兼容 OpenAI 的服务地址 `http://127.0.0.1:9881/v1`、本机密钥、模型名与音色名。默认关闭，桌宠朗读与 QQ 自动回复分别控制。
 
 <a id="faq"></a>
@@ -255,7 +277,7 @@ Invoke-RestMethod http://127.0.0.1:9881/health |
 node --test desktop/scripts/*.test.mjs harness/test/*.test.mjs pgr-plugin/test/*.test.mjs
 npm.cmd --prefix desktop run workbench -- --ui-test
 npm.cmd --prefix desktop run check
-python -m unittest -v test_optimization.py
+python -m unittest -v test_optimization.py test_voice_engines.py
 ```
 
 Node 测试按本地资源情况跳过缺失的样本。桌宠渲染自检需要角色包，请先退出常驻桌宠。结果写入 `desktop/verification/render-result.json`。Python 测试在语音环境中运行。界面模拟检查不验证真实账号、在线查询或付费模型。

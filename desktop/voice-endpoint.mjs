@@ -1,19 +1,21 @@
 import {spawn} from 'node:child_process';
-import os from 'node:os';
+import {resolvePaths} from '../core/environment.mjs';
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 
 const service=fileURLToPath(new URL('../voice_service.py',import.meta.url));
 function launch(port){
- const python=path.join(os.homedir(),'miniforge3','envs','GPTSoVits','pythonw.exe');
+ const {python,gpt}=resolvePaths();
+ if(!fs.existsSync(python))throw Error('未找到 Python，请到工作台的诊断与记录中选择解释器');
  const worker=spawn(python,[service,'--background'],{
-  cwd:path.dirname(service),env:{...process.env,IRIS_VOICE_PORT:String(port)},
+  cwd:path.dirname(service),env:{...process.env,IRIS_GPT_SOVITS_ROOT:gpt,IRIS_VOICE_PORT:String(port)},
   stdio:'ignore',windowsHide:true,detached:true
  });
  worker.unref();
  return new Promise((resolve,reject)=>{
-  worker.once('error',()=>reject(Error('无法启动语音服务，请检查 GPTSoVits 环境中的 pythonw.exe')));
+  worker.once('error',()=>reject(Error('无法启动语音服务，请检查 GPTSoVits 环境中的 python.exe')));
   worker.once('spawn',()=>resolve(worker));
  });
 }
@@ -29,12 +31,15 @@ export class VoiceEndpoint {
  }
  // Only a refused TCP connection means the listener is absent. Never restart
  // a busy or misconfigured service, or resend a POST after an ambiguous error.
- async probe(voice){
+ async probe(voice,retry=true){
   let response;
   try{
    response=await this.request(address(voice.port)+'/health',{signal:AbortSignal.timeout(3000),redirect:'error'});
   }catch(error){
    if(error.cause?.code==='ECONNREFUSED')return null;
+   if(retry&&['ECONNRESET','UND_ERR_SOCKET'].includes(error.cause?.code)){
+    await sleep(180);return this.probe(voice,false);
+   }
    throw Error('语音服务暂时没有响应，请稍后重试');
   }
   const status=response.ok?await response.json().catch(()=>null):null;

@@ -1,3 +1,6 @@
+import {historyStore} from '../../services/history.mjs';
+import {settings,resolvePaths,readVoice} from '../../core/environment.mjs';
+import {inspect,memoryCheck} from '../../services/health.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -91,7 +94,7 @@ async function pet(action,value){
 export async function current(){
  const [p,voice]=await Promise.all([pet().catch(()=>({running:false})),backend.refreshVoiceState()]);
  const gpu=p.resources?.latest?.devices?.[0]??voice.resources?.devices?.[0];
- return {pet:p,voice:{ready:voice.ready,loaded:voice.loaded,state:voice.lifecycle?.state,mode:voice.lifecycle?.mode,voice:voice.voice},gpu:gpu?{used:gpu.usedMiB??gpu.used_mib,total:gpu.totalMiB??gpu.total_mib}:null};
+ return {pet:p,voice:{ready:voice.ready,loaded:voice.loaded,state:voice.lifecycle?.state,mode:voice.lifecycle?.mode,voice:voice.voice,engine:voice.desktop_engine,engines:voice.engines,loadedEngine:voice.loaded_engine,fallback:voice.fallback},gpu:gpu?{used:gpu.usedMiB??gpu.used_mib,total:gpu.totalMiB??gpu.total_mib}:null};
 }
 export async function status(){
  const cfg=safeRead(config,{});
@@ -144,10 +147,28 @@ async function startup({key,enabled}){
  if(state[key]!==enabled)throw Error('未能确认启动项变化');
  return state;
 }
-const petControls=['settings','skin','motion','show','hide','quit','top','clickThrough','panel','resetPosition','resetCamera','engine','greet','speak','stopAudio','abort','chat','query','diagnostics','retryModel','reconnect'];
+const petControls=['settings','skin','motion','idle','show','hide','quit','top','clickThrough','panel','resetPosition','resetCamera','engine','greet','speak','stopAudio','abort','chat','query','diagnostics','retryModel','reconnect'];
 export async function call(action,v){
  switch(action){
   case 'current':return current();
+  case 'doctor':{
+   const [{pet},{gateway,qq}]=await Promise.all([current(),status()]);
+   const voice=backend.voiceState;
+   const cfg=settings(),paths=resolvePaths(cfg);
+   return {copies:historyStore().list(),rows:inspect({pet,voice,gateway,qq,cfg,paths,workspace:safeRead(()=>config().agents.defaults.workspace)}),cfg,paths};
+  }
+  case 'historyCopy':return historyStore().backup();
+  case 'historyRestore':{
+   const file=path.join(base,'state/iris-desktop/control.json');
+   if(fs.existsSync(file)){
+    const pid=json(file).pid;
+    if(!Number.isInteger(pid)||pid<=0)throw Error('无法确认桌宠状态');
+    try{process.kill(pid,0);throw Error('请先从托盘退出桌宠，再恢复历史');}
+    catch(e){if(e.code!=='ESRCH')throw e;}
+   }
+   historyStore().restore(v);return true;
+  }
+  case 'memoryCheck':return memoryCheck();
   case 'status':return status();
   case 'startupState':return startupState();
   case 'startup':return startup(v);
@@ -156,10 +177,18 @@ export async function call(action,v){
   case 'follow':return saveSettings({enabled:v.enabled,windowSeconds:v.windowSeconds});
   case 'auto':{
    if(typeof v!=='boolean')throw Error('无效开关');
-   if(v)await backend.voiceEndpoint.ensure(json(path.resolve(root,'../voice.json')),true);
+   if(v)await backend.voiceEndpoint.ensure(readVoice(),true);
    const prefs=json(prefFile);prefs.tts.auto=v?'always':'off';write(prefFile,JSON.stringify(prefs,null,2));return prefs.tts.auto;
   }
-  case 'voiceStart':await backend.voiceEndpoint.ensure(json(path.resolve(root,'../voice.json')),true);return true;
+  case 'desktopEngine':{
+   if(!['cosy','qwen','cosy14','qwen14','cosyFit','qwenFit','gpt'].includes(v))throw Error('不支持的语音引擎');
+   const status=await backend.voiceEndpoint.ensure(readVoice(),true);
+   if(!Array.isArray(status.engines))throw Error('请先重启旧版语音服务');
+   if(!status.engines.includes(v))throw Error('引擎尚未安装或文件不完整');
+   const saved=await backend.voiceControl('engine',{engine:v});
+   return saved.desktop_engine;
+  }
+  case 'voiceStart':await backend.voiceEndpoint.ensure(readVoice(),true);return true;
   case 'warmup':case 'unload':case 'policy':
    if(action==='policy'&&!['eco','fast','balanced'].includes(v))throw Error('语音模式无效');
    await backend.voiceControl(action,action==='policy'?{mode:v}:{});return true;
@@ -184,7 +213,7 @@ export async function call(action,v){
    const {gateway,qq}=await status(),{pet,voice}=await current();
    const dir=path.join(dataFolder,'reports');fs.mkdirSync(dir,{recursive:true});
    const p=path.join(dir,'iris-'+Date.now()+'.json');
-   write(p,JSON.stringify({at:new Date().toISOString(),gateway,qq,pet:!!pet.running,voice:voice.ready,modelLoaded:voice.loaded},null,2));return p;
+   write(p,JSON.stringify({checks:inspect({pet,voice,gateway,qq,workspace:safeRead(()=>config().agents.defaults.workspace)}),at:new Date().toISOString(),gateway,qq,pet:!!pet.running,voice:voice.ready,modelLoaded:voice.loaded},null,2));return p;
   }
   default:throw Error('无效操作');
  }

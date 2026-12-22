@@ -1,6 +1,8 @@
-"""Local GPT-SoVITS speech endpoint for Iris and its QQ channel."""
+"""Local Iris speech service. Only desktop requests opt into extra engines."""
 
 import io
+import asyncio
+import base64
 import gc
 from contextlib import asynccontextmanager
 import uuid
@@ -15,7 +17,11 @@ import threading
 import time
 
 BASE = Path(__file__).resolve().parent
-ROOT = Path(os.environ.get("IRIS_GPT_SOVITS_ROOT") or BASE.parent.parent).resolve()
+local_path = BASE / "iris.local.json"
+local = json.loads(local_path.read_text(encoding="utf-8-sig")) if local_path.exists() else {}
+roots = (BASE.parent.parent, BASE.parent, BASE.parent / "GPT-SoVITS")
+fallback = next((p for p in roots if (p / "GPT_SoVITS/TTS_infer_pack/TTS.py").exists()), BASE.parent.parent)
+ROOT = Path(local.get("gpt") or local.get("paths", {}).get("gpt") or os.environ.get("IRIS_GPT_SOVITS_ROOT") or fallback).resolve()
 os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "GPT_SoVITS"))
@@ -33,16 +39,22 @@ LOG = logging.getLogger("iris-voice")
 import numpy as np
 import soundfile as sf
 from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 import uvicorn
 
-SETTINGS = json.loads((BASE / "voice.json").read_text(encoding="utf-8"))
+SETTINGS = json.loads((BASE / "voice.json").read_text(encoding="utf-8-sig"))
+if not SETTINGS.get('api_key') and SETTINGS.get('credential_id'):
+    from services.credential import fetch
+    SETTINGS['api_key'] = fetch(SETTINGS['credential_id'])
 if not SETTINGS.get('api_key') or SETTINGS.get('host') != '127.0.0.1':
     raise ValueError('Configure a non-empty local api_key and bind to 127.0.0.1')
 SETTINGS['port'] = int(os.environ.get('IRIS_VOICE_PORT', SETTINGS['port']))
 from resource_monitor import snapshot, append_event
 from voice_lifecycle import VoiceLifecycle
+from services.speech_engines import ADAPTED, EngineSettings, Worker
+
+engines = EngineSettings(BASE)
 lifecycle = VoiceLifecycle(BASE / "voice-policy.json")
 metrics = {}
 monitor_stop = threading.Event()
@@ -58,6 +70,8 @@ async def lifespan(app):
         yield
     finally:
         monitor_stop.set()
+        if isinstance(pipeline, Worker):
+            pipeline.close()
 
 app = FastAPI(title="Iris local voice", docs_url=None, redoc_url=None, lifespan=lifespan)
 lock = threading.Lock()
@@ -65,6 +79,8 @@ pipeline = None
 
 
 class SpeechRequest(BaseModel):
+    channel: str = "default"
+    stream: bool = False
     input: str = Field(min_length=1, max_length=4096)
     model: str = SETTINGS["model"]
     voice: str = SETTINGS["voice"]
@@ -74,8 +90,42 @@ class SpeechRequest(BaseModel):
     sample_rate: int = Field(default=24000, ge=8000, le=48000)
 
 
-def load_pipeline():
+def loaded_engine():
+    if pipeline is None:
+        return None
+    return pipeline.engine if isinstance(pipeline, Worker) else 'gpt'
+
+
+def release():
     global pipeline
+    if isinstance(pipeline, Worker):
+        pipeline.close()
+    pipeline = None
+    gc.collect()
+    torch = sys.modules.get("torch")
+    if torch and torch.cuda.is_initialized():
+        torch.cuda.empty_cache()
+
+
+def load_pipeline(name='gpt', deadline=None):
+    global pipeline
+    if isinstance(pipeline, Worker) and pipeline.child.poll() is not None:
+        release()
+    if pipeline is not None and loaded_engine() != name:
+        release()
+    if pipeline is None and name != 'gpt':
+        lifecycle.state = "loading"
+        if name not in engines.available():
+            raise FileNotFoundError(name)
+        pipeline = Worker(name, engines.folder / ADAPTED.get(name, name))
+        try:
+            pipeline.warm(ROOT / SETTINGS["reference_audio"], SETTINGS["reference_text"],
+                          deadline or time.monotonic() + 85)
+        except Exception:
+            release()
+            raise
+        lifecycle.state = "ready"
+        record_resources("model_loaded", engine=name)
     if pipeline is None:
         lifecycle.state = "loading"
         record_resources("model_load_started")
@@ -99,7 +149,8 @@ def load_pipeline():
 def health():
     custom = SETTINGS["tts"]["custom"]
     return {
-        "service": "iris-voice", "api_version": "0.3.0", "voice": SETTINGS["voice"], "model": SETTINGS["model"],
+        "service": "iris-voice", "api_version": "0.4.0", "voice": SETTINGS["voice"], "model": SETTINGS["model"],
+        **engines.status(loaded_engine()),
         "version": custom["version"], "loaded": pipeline is not None,
         "resources": metrics.copy(), "lifecycle": lifecycle.status(),
         "text_lang": SETTINGS.get("text_lang", "zh"),
@@ -140,11 +191,7 @@ def unload_pipeline(reason="manual"):
     with lifecycle.guard:
         if lifecycle.requests:
             raise HTTPException(409, "语音正在使用中，请完成或取消后再释放")
-        pipeline = None
-        gc.collect()
-        torch = sys.modules.get("torch")
-        if torch and torch.cuda.is_initialized():
-            torch.cuda.empty_cache()
+        release()
         lifecycle.state = "unloaded"
     record_resources("model_unloaded", reason=reason)
     return health()
@@ -172,6 +219,7 @@ def monitor_loop():
 
 
 class VoiceControl(BaseModel):
+    engine: str | None = None
     action: str
     mode: str | None = None
     request_id: str | None = None
@@ -197,13 +245,28 @@ def control(req: VoiceControl, authorization: str = Header(default=""), origin: 
             if found and lifecycle.active == req.request_id and pipeline is not None:
                 pipeline.stop()
         return {"cancelled": found}
-    if req.action in ("unload", "warmup"):
+    if req.action in ("unload", "warmup", "engine"):
         if not lock.acquire(blocking=False):
             raise HTTPException(409, "语音正在使用中，请稍后重试")
         try:
             if req.action == "unload":
                 return unload_pipeline()
-            load_pipeline()
+            if req.action == "engine":
+                with lifecycle.guard:
+                    if lifecycle.requests:
+                        raise HTTPException(409, "请在朗读结束后切换引擎")
+                    try:
+                        engines.select(req.engine)
+                    except ValueError as error:
+                        raise HTTPException(400, str(error))
+                    if pipeline is not None and loaded_engine() != req.engine:
+                        release()
+                        lifecycle.state = "unloaded"
+                    lifecycle.last_error = None
+                return health()
+            load_pipeline(engines.selected)
+            engines.fallback = None
+            lifecycle.state = "ready"
             lifecycle.last_used = time.monotonic()
             return health()
         except HTTPException:
@@ -216,6 +279,109 @@ def control(req: VoiceControl, authorization: str = Header(default=""), origin: 
         finally:
             lock.release()
     raise HTTPException(400, "未知语音控制操作")
+
+
+def render(name, text, req, cancelled, deadline, emit=None):
+    engine = load_pipeline(name, deadline)
+    if cancelled.is_set():
+        raise HTTPException(409, "朗读已取消")
+    lifecycle.state = "synthesizing"
+    params = {
+        "text": text, "text_lang": SETTINGS.get("text_lang", "zh"),
+        "ref_audio_path": str(ROOT / SETTINGS["reference_audio"]), "prompt_text": SETTINGS["reference_text"],
+        "prompt_lang": "zh", "text_split_method": "cut5", "batch_size": 1,
+        "speed_factor": req.speed, "parallel_infer": True, "streaming_mode": False,
+        "return_fragment": False, "seed": 42,
+    }
+    if name != 'gpt':
+        params["deadline"] = deadline
+    pieces = []
+    generator = engine.run(params)
+    try:
+        for piece in generator:
+            if cancelled.is_set():
+                raise HTTPException(409, "朗读已取消")
+            if emit and piece[1].size and np.any(piece[1]):
+                emit(*piece)
+            pieces.append(piece)
+    finally:
+        generator.close()
+    if cancelled.is_set():
+        raise HTTPException(409, "朗读已取消")
+    if not pieces or any(rate != pieces[0][0] for rate, _ in pieces):
+        raise RuntimeError("Speech synthesis returned no consistent audio")
+    audio = np.concatenate([data for _, data in pieces])
+    if not audio.size or not np.isfinite(audio).all() or not np.any(audio):
+        raise RuntimeError("Speech synthesis returned empty or silent audio")
+    return audio, pieces[0][0]
+
+
+def synthesize(text, req, cancelled, started, emit=None):
+    delivered = False
+
+    def forward(rate, audio):
+        nonlocal delivered
+        emit(rate, audio)
+        delivered = True
+
+    desktop = req.channel == 'desktop'
+    if cancelled.is_set():
+        raise HTTPException(409, "朗读已取消")
+    name = engines.selected if desktop else 'gpt'
+    if desktop:
+        engines.fallback = None
+    if name != 'gpt' and req.speed != 1:
+        engines.fallback = "speed"
+        name = 'gpt'
+    try:
+        return render(name, text, req, cancelled, started + 85, forward if emit else None)
+    except Exception as error:
+        if name == 'gpt':
+            raise
+        if isinstance(pipeline, Worker):
+            release()
+        if cancelled.is_set():
+            raise HTTPException(409, "朗读已取消") from None
+        if delivered:
+            # Replaying a partial sentence through another model would repeat words.
+            raise
+        engines.fallback = "timeout" if isinstance(error, TimeoutError) else "unavailable"
+        LOG.warning("Engine %s failed (%s), using GPT-SoVITS", name, str(error) if isinstance(error, RuntimeError) else type(error).__name__)
+    # Fall back only before returning any audio, and never after a cancellation.
+    if cancelled.is_set():
+        raise HTTPException(409, "朗读已取消")
+    return render('gpt', text, req, cancelled, started + 115, emit)
+
+
+async def stream_audio(req, text, request_id, cancelled):
+    # Keep CUDA work off the ASGI event loop. Only the inference thread owns the lock.
+    loop = asyncio.get_running_loop()
+    messages = asyncio.Queue()
+
+    def send(payload):
+        loop.call_soon_threadsafe(messages.put_nowait, payload)
+
+    def emit(rate, audio):
+        wav, _ = encode_audio(audio, rate, 'wav', rate)
+        send({'wav': base64.b64encode(wav).decode('ascii'), 'engine': loaded_engine()})
+
+    def run():
+        try:
+            complete(req, text, request_id, cancelled, emit)
+            send({'done': True})
+        except Exception:
+            send({'error': 'cancelled' if cancelled.is_set() else 'failed'})
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    try:
+        while True:
+            msg = await messages.get()
+            yield (json.dumps(msg) + '\n').encode('ascii')
+            if 'wav' not in msg:
+                return
+    finally:
+        cancelled.set()
 
 
 @app.post("/v1/audio/speech")
@@ -236,51 +402,35 @@ def speech(req: SpeechRequest, authorization: str = Header(default="")):
         raise HTTPException(400, str(error))
     except OverflowError as error:
         raise HTTPException(429, str(error))
+    if req.stream and req.channel == 'desktop' and req.response_format == 'wav' and engines.selected in ('cosy', 'cosy14', 'cosyFit'):
+        return StreamingResponse(stream_audio(req, text, request_id, cancelled), media_type='application/x-ndjson')
+    return complete(req, text, request_id, cancelled)
+
+
+def complete(req, text, request_id, cancelled, emit=None):
     started = time.monotonic()
-    engine = generator = None
     try:
         with lock:
             if cancelled.is_set():
                 raise HTTPException(409, "朗读已取消")
             with lifecycle.guard:
                 lifecycle.active, lifecycle.last_error = request_id, None
-            engine = load_pipeline()
-            if cancelled.is_set():
-                raise HTTPException(409, "朗读已取消")
-            lifecycle.state = "synthesizing"
             torch = sys.modules.get("torch")
             if torch and torch.cuda.is_initialized():
                 torch.cuda.reset_peak_memory_stats()
             record_resources("synthesis_started", request_id=request_id, chars=len(text))
-            generator = engine.run({
-                "text": text, "text_lang": SETTINGS.get("text_lang", "zh"),
-                "ref_audio_path": str(ROOT / SETTINGS["reference_audio"]), "prompt_text": SETTINGS["reference_text"],
-                "prompt_lang": "zh", "text_split_method": "cut5", "batch_size": 1,
-                "speed_factor": req.speed, "parallel_infer": True, "streaming_mode": False,
-                "return_fragment": False, "seed": 42,
-            })
-            pieces = []
-            try:
-                for piece in generator:
-                    if cancelled.is_set():
-                        raise HTTPException(409, "朗读已取消")
-                    pieces.append(piece)
-            finally:
-                generator.close()
-                generator = None
+            audio, sample_rate = synthesize(text, req, cancelled, started, emit)
+            if emit is None:
+                data, media_type = encode_audio(audio, sample_rate, req.response_format, req.sample_rate)
             if cancelled.is_set():
                 raise HTTPException(409, "朗读已取消")
-            if not pieces or any(rate != pieces[0][0] for rate, _ in pieces):
-                raise RuntimeError("Speech synthesis returned no consistent audio")
-            sample_rate = pieces[0][0]
-            audio = np.concatenate([data for _, data in pieces])
-            if not audio.size or not np.isfinite(audio).all() or not np.any(audio):
-                raise RuntimeError("Speech synthesis returned empty or silent audio")
-            data, media_type = encode_audio(audio, sample_rate, req.response_format, req.sample_rate)
-            record_resources("synthesis_completed", request_id=request_id, seconds=round(time.monotonic() - started, 2))
+            provider = loaded_engine()
+            record_resources("synthesis_completed", engine=provider, request_id=request_id, seconds=round(time.monotonic() - started, 2))
         elapsed = time.monotonic() - started
         LOG.info("Synthesized %d chars: %.2fs audio in %.2fs (%s)", len(text), len(audio) / sample_rate, elapsed, req.response_format)
-        return Response(data, media_type=media_type, headers={"X-Iris-Voice": SETTINGS["voice"], "X-Synthesis-Seconds": f"{elapsed:.2f}"})
+        if emit:
+            return
+        return Response(data, media_type=media_type, headers={"X-Iris-Engine": provider, "X-Iris-Voice": SETTINGS["voice"], "X-Synthesis-Seconds": f"{elapsed:.2f}"})
     except HTTPException as error:
         if error.status_code == 409:
             append_event(RESOURCE_LOG, "synthesis_cancelled", metrics, request_id=request_id)
@@ -291,9 +441,6 @@ def speech(req: SpeechRequest, authorization: str = Header(default="")):
         LOG.exception("Speech synthesis failed")
         raise HTTPException(500, "Local speech synthesis failed; see integrations/iris/logs/service.log")
     finally:
-        if generator is not None:
-            generator.close()
-        engine = None
         lifecycle.finish(request_id, pipeline is not None)
 
 

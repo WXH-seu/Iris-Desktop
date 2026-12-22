@@ -17,6 +17,13 @@ module.exports=async(js,root,w)=>{
   await Promise.all(Array.from(document.images,img=>img.decode()));
  })()`);
  await new Promise(r=>setTimeout(r,1800));
+ w.webContents.setAudioMuted(true);
+ const sample=path.join(root,'verification','voice-example.wav');
+ if(fs.existsSync(sample)){
+  const wav=fs.readFileSync(sample).toString('base64');
+  assert.ok(await js('checkDelivery('+JSON.stringify(wav)+')'));
+  console.log('Voice tone, lip clock, expression, two chunks and interruption passed');
+ }
  for(const page of ['chat','appearance','sound','queries']){
   await js(`document.querySelector('[data-view="${page}"]').click()`);
   await snap('pet-'+page);

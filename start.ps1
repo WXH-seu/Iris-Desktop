@@ -1,6 +1,14 @@
 $ErrorActionPreference = 'Stop'
 $service = Join-Path $PSScriptRoot 'voice_service.py'
-$python = Join-Path $env:USERPROFILE 'miniforge3\envs\GPTSoVits\pythonw.exe'
+$prefs = Join-Path $PSScriptRoot 'iris.local.json'
+$localConfig = if (Test-Path -LiteralPath $prefs) { Get-Content -LiteralPath $prefs -Raw -Encoding UTF8 | ConvertFrom-Json }
+$python = @($localConfig.python, $localConfig.paths.python, $env:IRIS_PYTHON,
+  "$env:USERPROFILE\miniforge3\envs\GPTSoVits\python.exe",
+  "$env:USERPROFILE\miniconda3\envs\GPTSoVits\python.exe",
+  "$env:USERPROFILE\anaconda3\envs\GPTSoVits\python.exe",
+  "$PSScriptRoot\.venv\Scripts\python.exe", "$env:CONDA_PREFIX\python.exe") |
+  Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
+if (!$python) { throw 'Select python.exe in the Iris workbench first.' }
 $port = [int](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'voice.json') -Raw -Encoding UTF8 | ConvertFrom-Json).port
 if ($env:IRIS_VOICE_PORT) { $port = [int]$env:IRIS_VOICE_PORT }
 function Test-IrisVoiceReady {
@@ -30,7 +38,7 @@ try {
         Write-Output 'Iris voice service is already running.'
         return
     }
-    $worker = Start-Process -FilePath $python -ArgumentList @(('"' + $service + '"'), '--background') -WorkingDirectory (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) -WindowStyle Hidden -PassThru
+    $worker = Start-Process -FilePath $python -ArgumentList @(('"' + $service + '"'), '--background') -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -PassThru
     $deadline = [DateTime]::UtcNow.AddSeconds(20)
     do {
         Start-Sleep -Milliseconds 300

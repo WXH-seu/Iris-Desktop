@@ -45,6 +45,7 @@ const shading={
   float form=smoothstep(-.12,.65,nl);
   float mouth=1.-smoothstep(-1.,3.,oval(p-vec2(0.,-34.),vec2(9.,4.)));
   soft*=mix(vec3(.91,.84,.89),vec3(1.025),form);
+  soft+=vec3(.038,.016,.014)*exp(-abs(terminator)*.19)*smoothstep(-.18,.22,front);
   ink=base*soft*(1.-.13*noseShade-.145*bangs-.035*mouth);
   float blush=1.-smoothstep(-3.,6.,oval(vec2(abs(p.x)-34.,p.y+7.),vec2(11.,5.)));
   ink+=(vec3(.034,.002,.006)+irisBlush*vec3(.06,-.14,-.08))*blush+vec3(.05,.017,.016)*rim;
@@ -53,9 +54,14 @@ const shading={
  eye:`
   vec2 p=vec2(abs(irisBind.x)-.030,irisBind.z+1.525)*1000.;
   float glow=1.-smoothstep(0.,9.,length(p-vec2(0.,4.)));
-  float glint=length(p-vec2(1.65+irisLocal.x*1.9,-3.1));
+  vec2 parallax=vec2(V.x,-V.y)*1.35;
+  float glint=length(p-vec2(1.65+irisLocal.x*1.9,-3.1)-parallax);
+  float ring=length((p-parallax*.35)*vec2(1.,.82));
+  float limbal=smoothstep(5.,7.2,ring)*(1.-smoothstep(7.2,8.1,ring));
   float dot2=length(p-vec2(-3.6,2.8));
   ink=base*mix(.78,.975,smoothstep(-5.,4.,p.y))+accent*.082*glow;
+  ink*=1.-.19*limbal;
+  ink+=accent*(.045+.13*fresnel)*(1.-smoothstep(4.,8.,ring))*max(0.,p.y*.11);
   ink=mix(ink,irisKey*1.62,1.-smoothstep(.56,1.42,glint));
   ink+=accent*.59*(1.-smoothstep(.1,.85,dot2));
  `,
@@ -71,7 +77,8 @@ const shading={
   float primary=strandLobe(strand,H,.04+.022*grain,68.);
   float secondary=strandLobe(strand,H,-.18,160.);
   float cap=exp(-pow(abs(N.y-.36)*5.8,2.));
-  float sheen=(.032*primary+.018*secondary+.052*cap)*(.7+.3*grain);
+  float fine=strandLobe(strand,H,-.09+.04*grain,260.)*smoothstep(-.2,.6,nl);
+  float sheen=.014*fine+(.032*primary+.018*secondary+.052*cap)*(.7+.3*grain);
   ink=base*mix(vec3(.49,.47,.74),vec3(1.13,1.12,1.33),band);
   ink+=accent*(sheen*(.29+.71*band)+rim*.136)+irisReflection*.008;
   ink*=1.-.35*edge;
@@ -80,7 +87,7 @@ const shading={
   float skin=smoothstep(.045,.22,base.r-base.b*.72);
   float transmission=pow(1.-nv,2.4)*(.25+.75*max(-nl,0.));
   vec3 warm=mix(vec3(.66,.50,.58),vec3(1.,.97,.99),smoothstep(-.18,.64,nl));
-  vec3 tissue=base*warm+vec3(1.,.44,.34)*(.135*transmission+.045*rim)+.022*pow(nh,19.);
+  vec3 tissue=base*warm+vec3(1.,.44,.34)*(.159*transmission+.061*rim)+.022*pow(nh,19.);
   vec3 leather=base*mix(.57,1.,band)+irisReflection*.014+.048*pow(nh,36.);
   ink=mix(leather,tissue,skin);
   ink*=1.-.2*edge;
@@ -90,7 +97,7 @@ const shading={
   vec3 refractDir=refract(-V,N,.665);
   vec3 glass=skyRadiance(transformDirectionByInverseViewMatrix(refractDir,viewMatrix));
   ink=base*mix(.61,1.04,band)+irisReflection*(.055+.19*fresnel)*(.3+base);
-  ink+=irisKey*.40*pow(nh,72.)+accent*rim*.16;
+  ink+=irisKey*(.40+.13*fresnel)*pow(nh,72.)+accent*rim*.16;
   ink+=enamel*(glass*base*.26+accent*pow(nh,18.)*.07);
  `,
  pearl:`
@@ -107,6 +114,8 @@ const shading={
   float silk=pow(1.-nv,2.)*(.48+.52*band);
   float trim=smoothstep(.09,.25,base.r-base.b)*smoothstep(.05,.38,base.g);
   ink=base*mix(vec3(.56,.55,.76),vec3(.98,.975,1.),band);
+  float weave=sin(irisBind.z*470.)*sin(irisBind.x*520.)*(1.-smoothstep(.002,.006,fwidth(irisBind.z)));
+  ink*=1.+.017*weave;
   ink+=accent*(.101*silk+.041*pow(nh,20.))+irisReflection*trim*.088;
   ink*=1.-.21*edge;
  `,
@@ -133,18 +142,28 @@ function surface(name){
  if(/Alpha|Upper/.test(name))return 'veil';
  return ['Face','Eye','Body'].find(k=>name.includes(k))?.toLowerCase()??'cloth';
 }
-function apply(mat,sea,uniforms,geometry){
+function apply(mat,sea,uniforms,geometry,morphs){
  const kind=surface(mat.name);
  if(mat.userData.render?.cull==='back')mat.side=T.FrontSide;
- if(mat.transparent)mat.forceSinglePass=true;
+ if(mat.transparent){mat.forceSinglePass=true;if(kind==='veil')mat.depthWrite=false;}
  if(mat.map)mat.map.anisotropy=8;
  mat.normalScale?.setScalar(kind==='body'?.26:.47);
  const strands=kind==='hair'&&geometry.hasAttribute('tangent');
  if(strands)geometry.setAttribute('irisFiber',geometry.getAttribute('tangent'));
- mat.customProgramCacheKey=()=> 'iris-light-4-'+kind+'-'+sea+'-'+strands;
+ const face=kind==='face'&&morphs?.eye01!==undefined&&geometry.morphTargetsRelative;
+ const eye=kind==='eye'&&morphs?.pupil03!==undefined&&geometry.morphTargetsRelative;
+ const delta=name=>morphs?.[name]===undefined?'vec3(0.)':'getMorph(gl_VertexID,'+morphs[name]+',0).xyz';
+ mat.customProgramCacheKey=()=> 'iris-light-6-'+kind+'-'+sea+'-'+strands+'-'+JSON.stringify(morphs);
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms);
   shader.vertexShader='varying vec3 irisBind;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nirisBind=position;');
+  if(face||eye){
+   const extra=face?
+    'transformed+='+delta('eye01')+'*(side*irisMicro.x+irisMicro.y)+'+delta('mouth11')+'*side*irisMicro.z+'+delta('eyebrow06')+'*side*irisMicro.w;':
+    'transformed+=mix('+delta('pupil03')+','+delta('pupil04')+',step(0.,side))*irisConvergence;';
+   shader.vertexShader='uniform vec4 irisMicro;uniform float irisConvergence;\n'+shader.vertexShader.replace('#include <morphtarget_vertex>',
+    '#include <morphtarget_vertex>\n#ifdef USE_MORPHTARGETS\nfloat side=smoothstep(-.006,.006,position.x)*2.-1.;'+extra+'\n#endif\n');
+  }
   if(strands){
    // Three omits vTangent on materials without normal maps. Transform the
    // UV frame with the same skin matrix as the mesh, including those cases.
@@ -191,7 +210,7 @@ const finish=`
  varying vec2 st;
  uniform sampler2D colorMap,depthMap;
  uniform vec2 pixel,rangeZ;
- uniform float thickness;
+ uniform float thickness,irisFocus,irisAperture,irisExposure;
  float zAt(vec2 uv){
   float z=texture2D(depthMap,uv).x;
   return rangeZ.x*rangeZ.y/(rangeZ.y-z*(rangeZ.y-rangeZ.x));
@@ -201,6 +220,17 @@ const finish=`
   if(c.a<.001){gl_FragColor=vec4(0.);return;}
   vec3 rgb=c.rgb/c.a;
   float d=zAt(st);
+  float blur=clamp(max(0.,abs(d-irisFocus)-.055)/max(.1,d)*irisAperture,0.,1.);
+  if(blur>.02&&irisAperture>0.){
+   vec4 samples=c;
+   for(int j=0;j<12;j++){
+    float a=float(j)*2.39996;
+    vec2 uv=st+vec2(cos(a),sin(a))*sqrt((float(j)+.5)/12.)*pixel*blur*6.;
+    float z=zAt(uv);
+    samples+=texture2D(colorMap,uv)*smoothstep(-.11,-.02,z-d);
+   }
+   rgb=mix(rgb,samples.rgb/max(.001,samples.a),smoothstep(.02,.44,blur));
+  }
   vec2 radius=pixel*thickness*clamp(1.46-.20*d,.68,1.25);
   float line=0.;
   vec3 bloom=vec3(0.);
@@ -218,7 +248,8 @@ const finish=`
   // Subpixel smoothing for fine chains and strands, without blurring the alpha edge.
   rgb=mix(rgb,sum.rgb/max(.001,sum.a),.145*smoothstep(.24,1.7,contrast));
   rgb+=bloom*.033;
-  rgb=mix(rgb,vec3(.025,.017,.054),.41*line);
+  rgb=mix(rgb,vec3(.025,.017,.054),.41*line*step(.001,thickness));
+  rgb*=irisExposure;
   vec3 over=max(rgb-.67,vec3(0.));
   rgb=min(rgb,vec3(.67))+.33*(1.-exp(-over/.33));
   gl_FragColor=vec4(max(rgb,vec3(0.)),c.a);
@@ -229,8 +260,9 @@ const finish=`
 const vector=()=>({value:new T.Vector3()});
 export class StudioLight{
  constructor(renderer,model,nodes,id,quality){
-  this.uniforms={irisSun:vector(),irisSky:vector(),irisKey:vector(),irisLocal:vector(),irisTime:{value:0},irisBlush:{value:0}};
+  this.uniforms={irisSun:vector(),irisSky:vector(),irisKey:vector(),irisLocal:vector(),irisTime:{value:0},irisBlush:{value:0},irisMicro:{value:new T.Vector4()},irisConvergence:{value:0}};
   this.head=nodes[model.userData.anchors.head];
+  this.focusPoint=new T.Vector3();
   this.toBind=new T.Matrix4();
   this.matrix=new T.Matrix4();
   const seen=new Set();
@@ -242,7 +274,7 @@ export class StudioLight{
    }
    for(const mat of [].concat(o.material)){
     if(seen.has(mat)||mat.userData.family!=='character'||!mat.isMeshStandardMaterial)continue;
-    apply(mat,id.endsWith('9271'),this.uniforms,o.geometry);seen.add(mat);
+    apply(mat,id.endsWith('9271'),this.uniforms,o.geometry,o.morphTargetDictionary);seen.add(mat);
    }
   });
   const float=renderer.extensions.has('EXT_color_buffer_float')&&renderer.extensions.has('EXT_float_blend');
@@ -256,17 +288,17 @@ export class StudioLight{
   this.scene=new T.Scene();this.camera=new T.OrthographicCamera(-1,1,1,-1,0,2);
   this.post=new T.ShaderMaterial({uniforms:{
    colorMap:{value:this.target.texture},depthMap:{value:this.target.depthTexture},
-   pixel:{value:new T.Vector2()},rangeZ:{value:new T.Vector2()},thickness:{value:1}
+   pixel:{value:new T.Vector2()},rangeZ:{value:new T.Vector2()},thickness:{value:1},irisAperture:{value:0},irisExposure:{value:1},irisFocus:{value:2}
   },depthTest:false,depthWrite:false,blending:T.NoBlending,
    vertexShader:'varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
    fragmentShader:finish});
   this.quad=new T.Mesh(new T.PlaneGeometry(2,2),this.post);
   this.quad.frustumCulled=false;this.scene.add(this.quad);
  }
- render(renderer,scene,camera,mode,time){
+ render(renderer,scene,camera,mode,time,lens={}){
   const u=this.uniforms;
   const [sun,key,sky]=lights[lightAt(mode,new Date().getHours())]??lights.daylight;
-  u.irisSun.value.fromArray(sun).normalize();
+  u.irisSun.value.fromArray(sun).applyAxisAngle(T.Object3D.DEFAULT_UP,lens.angle??0).normalize();
   u.irisKey.value.fromArray(key);u.irisSky.value.fromArray(sky);
   u.irisTime.value=time;
   this.head.updateWorldMatrix(true,false);
@@ -278,7 +310,12 @@ export class StudioLight{
   const post=this.post.uniforms;
   post.pixel.value.set(1/this.size.x,1/this.size.y);
   post.rangeZ.value.set(camera.near,camera.far);
-  post.thickness.value=.90*renderer.getPixelRatio();
+  post.thickness.value=.90*Math.min(renderer.getPixelRatio(),3)*(lens.width??1);
+  camera.updateMatrixWorld();
+  this.head.getWorldPosition(this.focusPoint).applyMatrix4(camera.matrixWorldInverse);
+  post.irisFocus.value=Math.max(.1,-this.focusPoint.z-.065+(lens.focusOffset??0));
+  post.irisAperture.value=lens.aperture??0;
+  post.irisExposure.value=lens.exposure??1;
   const alpha=renderer.getClearAlpha(),output=renderer.getRenderTarget();
   renderer.getClearColor(this.clear);
   try{
